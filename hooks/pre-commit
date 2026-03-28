@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# dsecrets pre-commit hook
+# Automatically encrypts .secrets before a commit and stages .secrets.enc.
+set -euo pipefail
+
+# ── locate dsecrets binary ────────────────────────────────────────────────────
+_find_dsecrets() {
+  if command -v dsecrets &>/dev/null; then
+    echo "dsecrets"; return 0
+  fi
+  local root
+  root=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
+  if [[ -x "$root/bin/dsecrets" ]]; then
+    echo "$root/bin/dsecrets"; return 0
+  fi
+  if [[ -x "/usr/local/bin/dsecrets" ]]; then
+    echo "/usr/local/bin/dsecrets"; return 0
+  fi
+  return 1
+}
+
+DSECRETS=$(_find_dsecrets 2>/dev/null) || {
+  echo "[dsecrets] WARNING: dsecrets binary not found — skipping secrets encryption." >&2
+  echo "[dsecrets] Install with: go install github.com/tatum/dsecrets@latest" >&2
+  exit 0
+}
+
+REPO_ROOT=$(git rev-parse --show-toplevel)
+SECRETS_FILE="$REPO_ROOT/.secrets"
+SECRETS_ENC_FILE="$REPO_ROOT/.secrets.enc"
+
+# ── safety: abort if .secrets is being staged ────────────────────────────────
+if git diff --cached --name-only | grep -qx ".secrets"; then
+  echo "[dsecrets] ERROR: .secrets is staged for commit — this file must be gitignored!" >&2
+  echo "[dsecrets] To fix:" >&2
+  echo "[dsecrets]   git reset HEAD .secrets" >&2
+  echo "[dsecrets]   git rm --cached .secrets 2>/dev/null || true" >&2
+  exit 1
+fi
+
+# ── nothing to do if .secrets does not exist ────────────────────────────────
+if [[ ! -f "$SECRETS_FILE" ]]; then
+  exit 0
+fi
+
+# ── require master key if .secrets exists ───────────────────────────────────
+if [[ -z "${SECRETS_MASTER_KEY:-}" ]] && [[ ! -f "/run/secrets/master_key" ]]; then
+  echo "[dsecrets] ERROR: .secrets exists but SECRETS_MASTER_KEY is not set." >&2
+  echo "[dsecrets] Set it before committing:" >&2
+  echo "[dsecrets]   export SECRETS_MASTER_KEY=<your-key>" >&2
+  exit 1
+fi
+
+# ── encrypt and stage ────────────────────────────────────────────────────────
+"$DSECRETS" encrypt >&2 || exit 1
+git add "$SECRETS_ENC_FILE"
+echo "[dsecrets] .secrets encrypted and $SECRETS_ENC_FILE staged." >&2
