@@ -17,27 +17,40 @@ import (
 )
 
 const (
-	secretsFile    = ".secrets"
-	secretsEncFile = ".secrets.enc"
-	magicHeader    = "# dsecrets v1"
+	secretsFile    = ".git-enc/secrets"
+	secretsEncFile = ".git-enc/secrets.enc"
+	slotDir        = ".git-enc/keys"
+	magicHeader    = "# git-enc v1"
 )
 
 var validKeyRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
+// userHomeDirFn is a variable so tests can redirect the home directory.
+var userHomeDirFn = os.UserHomeDir
+
+// generateRawKey returns 32 cryptographically random bytes.
+func generateRawKey() ([]byte, error) {
+	key := make([]byte, 32)
+	if _, err := io.ReadFull(rand.Reader, key); err != nil {
+		return nil, fmt.Errorf("generate key: %w", err)
+	}
+	return key, nil
+}
+
 var rootCmd = &cobra.Command{
-	Use:   "dsecrets",
+	Use:   "git-enc",
 	Short: "Encrypted secrets manager for git repos",
-	Long: `dsecrets encrypts your .secrets (.env) file with AES-256-GCM and
+	Long: `git-enc encrypts your .secrets (.env) file with AES-256-GCM and
 commits the encrypted .secrets.enc to git. The plaintext .secrets is gitignored.
 
-The master key is read from the SECRETS_MASTER_KEY environment variable,
-or from /run/secrets/master_key (Docker Swarm secret mount).
+The master key is read from GIT_ENC_MASTER_KEY (env var) or ~/.config/git-enc/master.key.
 
 Quick start:
-  export SECRETS_MASTER_KEY=$(dsecrets genkey)
-  dsecrets init
-  dsecrets set DB_PASSWORD "hunter2"
-  dsecrets encrypt`,
+  export GIT_ENC_MASTER_KEY=$(git-enc genkey)
+  git-enc save-key   # persist for future shell sessions
+  git-enc init
+  git-enc set DB_PASSWORD "hunter2"
+  git-enc encrypt`,
 }
 
 func Execute() {
@@ -46,31 +59,37 @@ func Execute() {
 	}
 }
 
-// getMasterKey resolves the AES key (32 bytes) from the environment or Docker secret.
+// getMasterKey resolves the AES key (32 bytes).
+// Priority 1: GIT_ENC_MASTER_KEY environment variable.
+// Priority 2: ~/.config/git-enc/master.key key file.
 func getMasterKey() ([]byte, error) {
-	if raw := os.Getenv("SECRETS_MASTER_KEY"); raw != "" {
+	if raw := os.Getenv("GIT_ENC_MASTER_KEY"); raw != "" {
 		key, err := base64.StdEncoding.DecodeString(raw)
 		if err != nil {
-			return nil, fmt.Errorf("SECRETS_MASTER_KEY is not valid base64: %w", err)
+			return nil, fmt.Errorf("GIT_ENC_MASTER_KEY is not valid base64: %w", err)
 		}
 		if len(key) != 32 {
-			return nil, fmt.Errorf("SECRETS_MASTER_KEY must decode to exactly 32 bytes (got %d); generate one with: dsecrets genkey", len(key))
+			return nil, fmt.Errorf("GIT_ENC_MASTER_KEY must decode to exactly 32 bytes (got %d); generate one with: git-enc genkey", len(key))
 		}
 		return key, nil
 	}
-	const dockerSecretPath = "/run/secrets/master_key"
-	if data, err := os.ReadFile(dockerSecretPath); err == nil {
-		raw := strings.TrimSpace(string(data))
-		key, err := base64.StdEncoding.DecodeString(raw)
-		if err != nil {
-			return nil, fmt.Errorf("%s is not valid base64: %w", dockerSecretPath, err)
+
+	if home, err := userHomeDirFn(); err == nil {
+		keyFile := filepath.Join(home, ".config", "git-enc", "master.key")
+		if data, err := os.ReadFile(keyFile); err == nil {
+			raw := strings.TrimSpace(string(data))
+			key, err := base64.StdEncoding.DecodeString(raw)
+			if err != nil {
+				return nil, fmt.Errorf("key file %s is not valid base64: %w", keyFile, err)
+			}
+			if len(key) != 32 {
+				return nil, fmt.Errorf("key file %s must decode to exactly 32 bytes (got %d)", keyFile, len(key))
+			}
+			return key, nil
 		}
-		if len(key) != 32 {
-			return nil, fmt.Errorf("%s must decode to exactly 32 bytes (got %d)", dockerSecretPath, len(key))
-		}
-		return key, nil
 	}
-	return nil, fmt.Errorf("no master key found\n\nSet it with:\n  export SECRETS_MASTER_KEY=$(dsecrets genkey)\n\nOr store it as a Docker Swarm secret at /run/secrets/master_key")
+
+	return nil, fmt.Errorf("no master key found\n\nSet it with:\n  export GIT_ENC_MASTER_KEY=$(git-enc genkey)\n\nOr save it to a key file:\n  export GIT_ENC_MASTER_KEY=$(git-enc genkey) && git-enc save-key")
 }
 
 // getRepoRoot returns the absolute path of the git repo root.
@@ -95,7 +114,10 @@ func getRepoRoot() (string, error) {
 // then renames it into place to avoid partial writes.
 func atomicWrite(path string, data []byte, mode os.FileMode) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".dsecrets-tmp-*")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return fmt.Errorf("create directory %s: %w", dir, err)
+	}
+	tmp, err := os.CreateTemp(dir, ".git-enc-tmp-*")
 	if err != nil {
 		return fmt.Errorf("create temp file: %w", err)
 	}
@@ -161,7 +183,7 @@ func encryptAES256GCM(key, plaintext []byte) ([]byte, error) {
 func decryptAES256GCM(key, fileData []byte) ([]byte, error) {
 	lines := strings.SplitN(strings.TrimRight(string(fileData), "\n"), "\n", 2)
 	if len(lines) < 2 || lines[0] != magicHeader {
-		return nil, fmt.Errorf("%s does not look like a dsecrets file (missing magic header)", secretsEncFile)
+		return nil, fmt.Errorf("%s does not look like a git-enc file (missing magic header)", secretsEncFile)
 	}
 	jsonBytes, err := base64.StdEncoding.DecodeString(strings.TrimSpace(lines[1]))
 	if err != nil {

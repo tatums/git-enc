@@ -1,6 +1,6 @@
 package main
 
-import "github.com/tatum/dsecrets/cmd"
+import "github.com/tatums/git-enc/cmd"
 
 func main() {
 	cmd.Execute()

@@ -100,7 +100,7 @@ func TestDecryptTamperedCiphertext(t *testing.T) {
 
 func TestDecryptWrongMagicHeader(t *testing.T) {
 	key := testKey()
-	_, err := decryptAES256GCM(key, []byte("# not a dsecrets file\nsome data\n"))
+	_, err := decryptAES256GCM(key, []byte("# not a git-enc file\nsome data\n"))
 	if err == nil {
 		t.Fatal("expected error with wrong magic header, got nil")
 	}

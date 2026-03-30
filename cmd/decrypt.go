@@ -15,7 +15,7 @@ var decryptCmd = &cobra.Command{
 the master key, and writes the plaintext to .secrets (mode 0600).
 
 The decrypted file is gitignored. If decryption fails, check that
-SECRETS_MASTER_KEY matches the key used during encryption.`,
+GIT_ENC_MASTER_KEY matches the key used during encryption.`,
 	Args: cobra.NoArgs,
 	RunE: runDecrypt,
 }

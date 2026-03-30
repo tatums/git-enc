@@ -29,7 +29,7 @@ func runList(_ *cobra.Command, _ []string) error {
 
 	env, err := LoadEnvFile(secretsPath)
 	if err != nil {
-		return fmt.Errorf("read %s: %w\n\nRun 'dsecrets decrypt' first", secretsFile, err)
+		return fmt.Errorf("read %s: %w\n\nRun 'git-enc decrypt' first", secretsFile, err)
 	}
 
 	keys := env.Keys()

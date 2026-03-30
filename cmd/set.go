@@ -11,14 +11,13 @@ import (
 var setCmd = &cobra.Command{
 	Use:   "set KEY VALUE",
 	Short: "Add or update a secret in .secrets",
-	Long: `Sets KEY=VALUE in the .secrets file. Creates .secrets (mode 0600) if needed.
-Existing keys are updated in-place, preserving file ordering and comments.
-
-After setting secrets, run 'dsecrets encrypt' to update .secrets.enc.`,
+	Long: `Sets KEY=VALUE in the .secrets file and immediately re-encrypts .secrets.enc.
+Creates .secrets (mode 0600) if needed. Existing keys are updated in-place,
+preserving file ordering and comments.`,
 	Args:    cobra.ExactArgs(2),
 	RunE:    runSet,
-	Example: `  dsecrets set DB_PASSWORD "hunter2"
-  dsecrets set API_KEY "sk-abc123"`,
+	Example: `  git-enc set DB_PASSWORD "hunter2"
+  git-enc set API_KEY "sk-abc123"`,
 }
 
 func init() {
@@ -58,10 +57,15 @@ func runSet(_ *cobra.Command, args []string) error {
 	}
 
 	if existed {
-		fmt.Printf("Updated %s in %s\n", key, secretsFile)
+		fmt.Printf("Updated %s\n", key)
 	} else {
-		fmt.Printf("Added %s to %s\n", key, secretsFile)
+		fmt.Printf("Added %s\n", key)
 	}
-	fmt.Printf("Run 'dsecrets encrypt' to update %s\n", secretsEncFile)
+
+	if err := runEncrypt(nil, nil); err != nil {
+		// Master key not set yet — that's okay, warn and move on
+		fmt.Fprintf(os.Stderr, "Warning: could not encrypt: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Run 'git-enc encrypt' once GIT_ENC_MASTER_KEY is set.\n")
+	}
 	return nil
 }

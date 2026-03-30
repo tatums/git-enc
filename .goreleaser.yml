@@ -20,7 +20,7 @@ builds:
         goarch: arm64
     ldflags:
       - -s -w -X main.version={{.Version}}
-    binary: dsecrets
+    binary: git-enc
 
 archives:
   - format: tar.gz
@@ -45,15 +45,15 @@ changelog:
       - Merge branch
 
 brews:
-  - name: dsecrets
+  - name: git-enc
     repository:
       owner: tatum            # UPDATE: your GitHub username
-      name: homebrew-dsecrets # CREATE: a separate GitHub repo for the tap
+      name: homebrew-git-enc # CREATE: a separate GitHub repo for the tap
       token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
-    homepage: "https://github.com/tatum/dsecrets"
+    homepage: "https://github.com/tatums/git-enc"
     description: "Encrypted secrets manager for git repos — AES-256-GCM, git-committed"
     license: "MIT"
     install: |
-      bin.install "dsecrets"
+      bin.install "git-enc"
     test: |
-      system "#{bin}/dsecrets --help"
+      system "#{bin}/git-enc --help"

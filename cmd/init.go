@@ -11,10 +11,10 @@ import (
 
 var initCmd = &cobra.Command{
 	Use:   "init",
-	Short: "Initialize dsecrets in the current git repository",
-	Long: `Prepares the current git repository for dsecrets:
+	Short: "Initialize git-enc in the current git repository",
+	Long: `Prepares the current git repository for git-enc:
 
-  1. Adds .secrets to .gitignore (creates the file if needed)
+  1. Adds .git-enc/secrets to .gitignore (creates the file if needed)
   2. Makes hook scripts in hooks/ executable
   3. Installs symlinks from .git/hooks/ → hooks/ for:
        pre-commit, post-checkout, post-merge
@@ -45,15 +45,16 @@ func runInit(_ *cobra.Command, _ []string) error {
 		}
 	}
 
-	fmt.Println("dsecrets initialized.")
+	fmt.Println("git-enc initialized.")
 	fmt.Println()
 	fmt.Println("Next steps:")
-	fmt.Println("  1. Generate and export a master key:")
-	fmt.Println(`       export SECRETS_MASTER_KEY=$(dsecrets genkey)`)
+	fmt.Println("  1. Generate and save a master key:")
+	fmt.Println(`       export GIT_ENC_MASTER_KEY=$(git-enc genkey)`)
+	fmt.Println(`       git-enc save-key`)
 	fmt.Println("  2. Add your first secret:")
-	fmt.Println(`       dsecrets set MY_SECRET "value"`)
+	fmt.Println(`       git-enc set MY_SECRET "value"`)
 	fmt.Println("  3. Encrypt and commit:")
-	fmt.Println(`       dsecrets encrypt && git add .secrets.enc && git commit -m "add secrets"`)
+	fmt.Println(`       git-enc encrypt && git add .git-enc/secrets.enc && git commit -m "add secrets"`)
 	return nil
 }
 
@@ -99,7 +100,7 @@ func installHook(root, hookName string) error {
 
 	// Ensure hook source exists and is executable
 	if _, err := os.Stat(srcAbs); os.IsNotExist(err) {
-		fmt.Printf("  hooks/%s not found — skipping (run from the dsecrets repo)\n", hookName)
+		fmt.Printf("  hooks/%s not found — skipping (run from the git-enc repo)\n", hookName)
 		return nil
 	}
 	if err := os.Chmod(srcAbs, 0755); err != nil {
@@ -117,12 +118,15 @@ func installHook(root, hookName string) error {
 			}
 		}
 		// It exists and is not our symlink: warn and skip
-		fmt.Printf("  WARNING: .git/hooks/%s already exists and is not a dsecrets symlink.\n", hookName)
+		fmt.Printf("  WARNING: .git/hooks/%s already exists and is not a git-enc symlink.\n", hookName)
 		fmt.Printf("           Skipping. To install manually, run:\n")
 		fmt.Printf("             ln -sf %s %s\n", symlinkTarget, dstAbs)
 		return nil
 	}
 
+	if err := os.MkdirAll(filepath.Dir(dstAbs), 0755); err != nil {
+		return fmt.Errorf("create .git/hooks directory: %w", err)
+	}
 	if err := os.Symlink(symlinkTarget, dstAbs); err != nil {
 		return fmt.Errorf("create symlink .git/hooks/%s: %w", hookName, err)
 	}

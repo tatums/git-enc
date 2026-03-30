@@ -35,7 +35,7 @@ func runEncrypt(_ *cobra.Command, _ []string) error {
 	plaintext, err := os.ReadFile(secretsPath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return fmt.Errorf("%s not found\n\nCreate it with:\n  dsecrets set KEY value\n  dsecrets edit", secretsFile)
+			return fmt.Errorf("%s not found\n\nCreate it with:\n  git-enc set KEY value\n  git-enc edit", secretsFile)
 		}
 		return fmt.Errorf("read %s: %w", secretsFile, err)
 	}

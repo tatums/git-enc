@@ -14,8 +14,7 @@ var editCmd = &cobra.Command{
 	Short: "Open .secrets in $EDITOR",
 	Long: `Opens the .secrets file in your preferred editor ($EDITOR or $VISUAL).
 Falls back to vi if neither is set. Creates the file (mode 0600) if it does not exist.
-
-After editing, run 'dsecrets encrypt' to update .secrets.enc.`,
+Re-encrypts .secrets.enc automatically when the editor closes.`,
 	Args: cobra.NoArgs,
 	RunE: runEdit,
 }
@@ -54,6 +53,9 @@ func runEdit(_ *cobra.Command, _ []string) error {
 		return fmt.Errorf("editor exited with error: %w", err)
 	}
 
-	fmt.Printf("\nRun 'dsecrets encrypt' to update %s\n", secretsEncFile)
+	if err := runEncrypt(nil, nil); err != nil {
+		fmt.Fprintf(os.Stderr, "Warning: could not encrypt: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Run 'git-enc encrypt' once GIT_ENC_MASTER_KEY is set.\n")
+	}
 	return nil
 }

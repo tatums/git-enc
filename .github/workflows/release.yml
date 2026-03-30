@@ -29,6 +29,6 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Personal access token with write access to the homebrew-dsecrets tap repo
+          # Personal access token with write access to the homebrew-git-enc tap repo
           # Add this in: repo Settings → Secrets and variables → Actions
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}

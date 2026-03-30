@@ -1,48 +1,40 @@
 #!/usr/bin/env bash
-# dsecrets post-merge hook
+# git-enc post-merge hook
 # Re-decrypts .secrets.enc after a merge/pull if the encrypted file changed.
 set -euo pipefail
 
-# ── locate dsecrets binary ────────────────────────────────────────────────────
-_find_dsecrets() {
-  if command -v dsecrets &>/dev/null; then
-    echo "dsecrets"; return 0
+# ── locate git-enc binary ────────────────────────────────────────────────────
+_find_git_enc() {
+  if command -v git-enc &>/dev/null; then
+    echo "git-enc"; return 0
   fi
   local root
   root=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
-  if [[ -x "$root/bin/dsecrets" ]]; then
-    echo "$root/bin/dsecrets"; return 0
+  if [[ -x "$root/bin/git-enc" ]]; then
+    echo "$root/bin/git-enc"; return 0
   fi
-  if [[ -x "/usr/local/bin/dsecrets" ]]; then
-    echo "/usr/local/bin/dsecrets"; return 0
+  if [[ -x "/usr/local/bin/git-enc" ]]; then
+    echo "/usr/local/bin/git-enc"; return 0
   fi
   return 1
 }
 
-DSECRETS=$(_find_dsecrets 2>/dev/null) || {
+DSECRETS=$(_find_git_enc 2>/dev/null) || {
   exit 0  # silently skip if not installed
 }
 
 REPO_ROOT=$(git rev-parse --show-toplevel)
-SECRETS_ENC_FILE="$REPO_ROOT/.secrets.enc"
+SECRETS_ENC_FILE="$REPO_ROOT/.git-enc/secrets.enc"
 
 if [[ ! -f "$SECRETS_ENC_FILE" ]]; then
   exit 0
 fi
 
-# Only re-decrypt if .secrets.enc actually changed in this merge
-if ! git diff ORIG_HEAD HEAD --name-only 2>/dev/null | grep -qx ".secrets.enc"; then
+# Only re-decrypt if .git-enc/secrets.enc actually changed in this merge
+if ! git diff ORIG_HEAD HEAD --name-only 2>/dev/null | grep -qx ".git-enc/secrets.enc"; then
   exit 0
 fi
 
-# Warn but don't block if key is missing
-if [[ -z "${SECRETS_MASTER_KEY:-}" ]] && [[ ! -f "/run/secrets/master_key" ]]; then
-  echo "[dsecrets] WARNING: .secrets.enc changed in this merge but SECRETS_MASTER_KEY is not set." >&2
-  echo "[dsecrets] Run 'dsecrets decrypt' after setting your master key." >&2
-  exit 0
+if ! "$DSECRETS" decrypt 2>/dev/null; then
+  echo "[git-enc] WARNING: .secrets.enc not decrypted — run 'git-enc decrypt' once your key is available." >&2
 fi
-
-"$DSECRETS" decrypt >&2 || {
-  echo "[dsecrets] WARNING: failed to decrypt updated .secrets.enc after merge." >&2
-  exit 0
-}

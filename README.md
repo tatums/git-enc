@@ -1,0 +1,219 @@
+# git-enc
+
+Keep secrets out of your git history. git-enc encrypts your `.env` file with AES-256-GCM and commits only the encrypted version. Git hooks handle encryption and decryption automatically — you just work normally.
+
+## Installation
+
+**Homebrew**
+```bash
+brew tap tatum/git-enc
+brew install git-enc
+```
+
+**go install**
+```bash
+go install github.com/tatums/git-enc@latest
+```
+
+**Binary download** — macOS, Linux, and Windows builds are on the [Releases](https://github.com/tatums/git-enc/releases) page.
+
+---
+
+## How it works
+
+```
+.git-enc/
+  secrets       ← your plaintext secrets (gitignored, never committed)
+  secrets.enc   ← encrypted (safe to commit)
+  keys/         ← per-developer SSH key slots (optional, committed)
+```
+
+On every commit the `pre-commit` hook encrypts `.git-enc/secrets` and stages `.git-enc/secrets.enc`. On checkout and merge the hooks decrypt it back. You edit `.git-enc/secrets` directly; git-enc keeps `.git-enc/secrets.enc` in sync.
+
+---
+
+## Getting started
+
+### 1. Set up a new repo
+
+```bash
+# Generate a master key and save it locally
+export GIT_ENC_MASTER_KEY=$(git-enc genkey)
+git-enc save-key
+
+# Initialize the repo (updates .gitignore, installs git hooks)
+git-enc init
+
+# Add secrets
+git-enc set DB_HOST localhost
+git-enc set DB_PASSWORD "hunter2"
+
+# Commit
+git add .git-enc/secrets.enc
+git commit -m "add encrypted secrets"
+```
+
+Store the key somewhere safe — a password manager or CI secret. It cannot be recovered if lost.
+
+### 2. Set up on a new machine (shared key)
+
+```bash
+export GIT_ENC_MASTER_KEY="<your key>"
+git-enc save-key
+git clone <repo>
+cd <repo>
+git-enc init
+```
+
+The `post-checkout` hook decrypts secrets automatically after `git clone` if the key is already set.
+
+### 3. Set up on a new machine (SSH key slots)
+
+If the repo uses SSH key slots, no key sharing is needed:
+
+```bash
+git clone <repo>
+cd <repo>
+git-enc init
+git-enc unlock   # uses your SSH key to decrypt your slot and save the master key locally
+```
+
+If `unlock` fails, you don't have a slot yet — ask the repo owner to run `git-enc add-key github:<your-username>` and push the result.
+
+---
+
+## Commands
+
+| Command | Description |
+|---|---|
+| `git-enc genkey` | Generate a new 256-bit master key |
+| `git-enc save-key` | Save `GIT_ENC_MASTER_KEY` to `~/.config/git-enc/master.key` |
+| `git-enc init` | Add secrets to `.gitignore`, install git hooks |
+| `git-enc set KEY VALUE` | Add or update a secret |
+| `git-enc get KEY` | Print a secret value |
+| `git-enc list` | List all secret key names (values never shown) |
+| `git-enc edit` | Open secrets in `$EDITOR`, re-encrypts on close |
+| `git-enc encrypt` | Manually encrypt `.git-enc/secrets` |
+| `git-enc decrypt` | Manually decrypt `.git-enc/secrets.enc` |
+| `git-enc add-key` | Add an SSH key slot for a developer |
+| `git-enc unlock` | Unlock the repo using your SSH key slot |
+| `git-enc list-keys` | List developers with key slots |
+| `git-enc remove-key` | Remove a developer's key slot |
+
+---
+
+## Key management
+
+git-enc supports two approaches. Choose based on your team's needs:
+
+| | Shared key | SSH key slots |
+|---|---|---|
+| Setup complexity | Low | Medium |
+| Onboarding a new developer | Share the key out-of-band | `git-enc add-key github:<user>` |
+| Developer self-service | No — key must be given to them | Yes — `git-enc unlock` after cloning |
+| Individual access revocation | Rotate key, redistribute to everyone | `remove-key --rotate`, re-add remaining developers |
+| Audit who has access | No | Yes — slot files are committed to git |
+| Works without GitHub | Yes | Yes (local `.pub` file as fallback) |
+| CI/CD | One secret to manage | Still needs `GIT_ENC_MASTER_KEY` as a secret |
+
+**Use shared key** when you have a small team, a simple setup, or no GitHub accounts to pull SSH keys from.
+
+**Use SSH key slots** when you want developers to self-serve on clone, need an audit trail of who has access, or want to revoke individual access without coordinating a key rotation across the team.
+
+The two approaches are compatible — you can use both at once. A common pattern is SSH slots for developers and `GIT_ENC_MASTER_KEY` as a CI/CD secret.
+
+### Shared key
+
+Everyone on the team uses the same master key. Distribute it via a password manager or CI secret.
+
+```bash
+# Store locally
+export GIT_ENC_MASTER_KEY="<key>"
+git-enc save-key
+```
+
+| Where | How |
+|---|---|
+| Local development | `git-enc save-key` → `~/.config/git-enc/master.key` |
+| GitHub Actions | Repository secret `GIT_ENC_MASTER_KEY` |
+| Other CI | Environment variable `GIT_ENC_MASTER_KEY` |
+
+### SSH key slots
+
+Each developer gets their own encrypted slot — no shared key to distribute. Anyone with repo access can unlock using their SSH key.
+
+**Repo owner: bootstrap a new repo**
+
+```bash
+# 1. Generate a master key (you'll need this for CI/CD — save it somewhere safe)
+export GIT_ENC_MASTER_KEY=$(git-enc genkey)
+git-enc save-key
+
+# 2. Initialize and add secrets
+git-enc init
+git-enc set DB_PASSWORD "hunter2"
+
+# 3. Add a slot for each developer (including yourself)
+git-enc add-key github:alice
+git-enc add-key github:bob
+
+# 4. Commit
+git add .git-enc/
+git commit -m "add encrypted secrets and key slots"
+```
+
+`add-key` fetches the developer's public keys from GitHub automatically. Pass a path to a local `.pub` file instead if needed.
+
+**Developer: join a repo**
+
+```bash
+git clone <repo>
+cd <repo>
+git-enc init
+git-enc unlock   # decrypts your slot using ~/.ssh/id_ed25519 (or id_rsa / id_ecdsa)
+```
+
+`unlock` writes the master key to `~/.config/git-enc/master.key`. After that, all git-enc commands and hooks work automatically — no environment variable needed.
+
+If `unlock` can't find your key, ask the repo owner to run `git-enc add-key github:<your-username>`.
+
+### Revoking access
+
+Removing a slot alone is not enough — the developer already knows the old key. Use `--rotate` to generate a new key and re-encrypt everything:
+
+```bash
+git-enc remove-key charlie --rotate
+git add .git-enc/ .git-enc/secrets.enc
+git commit -m "revoke charlie's access"
+# Update GIT_ENC_MASTER_KEY in CI/CD with the new key printed above
+# Re-add remaining developers: git-enc add-key github:alice ...
+```
+
+### Rotating the master key
+
+```bash
+git-enc decrypt
+export GIT_ENC_MASTER_KEY=$(git-enc genkey)
+git-enc save-key
+git-enc encrypt
+git add .git-enc/secrets.enc
+git commit -m "rotate master key"
+# Update the key in CI/CD and anywhere else it's stored
+```
+
+---
+
+## CI/CD
+
+Set `GIT_ENC_MASTER_KEY` as a repository secret. In your workflow:
+
+```yaml
+- name: Decrypt secrets
+  run: git-enc decrypt
+  env:
+    GIT_ENC_MASTER_KEY: ${{ secrets.GIT_ENC_MASTER_KEY }}
+```
+
+---
+
+For developer and contributor documentation, see [docs/DEVELOPER.md](docs/DEVELOPER.md).
