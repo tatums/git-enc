@@ -1,6 +1,6 @@
 # git-enc
 
-Keep secrets out of your git history. git-enc encrypts your `.env` file with AES-256-GCM and commits only the encrypted version. Git hooks handle encryption and decryption automatically — you just work normally.
+Safely commit secrets to git. git-enc encrypts `.git-enc/secrets` with AES-256-GCM so only the encrypted version ever enters your history. Git hooks handle encryption and decryption automatically — you just work normally.
 
 ## Installation
 
