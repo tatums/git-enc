@@ -6,7 +6,7 @@ Safely commit secrets to git. git-enc encrypts `.git-enc/secrets` with AES-256-G
 
 **Homebrew**
 ```bash
-brew tap tatum/git-enc
+brew tap tatums/git-enc
 brew install git-enc
 ```
 
