@@ -47,7 +47,7 @@ changelog:
 brews:
   - name: git-enc
     repository:
-      owner: tatum            # UPDATE: your GitHub username
+      owner: tatums
       name: homebrew-git-enc # CREATE: a separate GitHub repo for the tap
       token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
     homepage: "https://github.com/tatums/git-enc"
