@@ -19,8 +19,11 @@ func setupTestRepo(t *testing.T) string {
 	if err := os.Mkdir(filepath.Join(dir, ".git"), 0755); err != nil {
 		t.Fatalf("create .git: %v", err)
 	}
-	if err := os.MkdirAll(filepath.Join(dir, ".git-enc"), 0755); err != nil {
-		t.Fatalf("create .git-enc: %v", err)
+	if err := os.MkdirAll(filepath.Join(dir, ".git-enc", "decrypted-secrets"), 0755); err != nil {
+		t.Fatalf("create .git-enc/decrypted-secrets: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, ".git-enc", "encrypted-secrets"), 0755); err != nil {
+		t.Fatalf("create .git-enc/encrypted-secrets: %v", err)
 	}
 	orig, err := os.Getwd()
 	if err != nil {
@@ -680,8 +683,8 @@ func TestRunInitCreatesGitignoreEntry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read .gitignore: %v", err)
 	}
-	if !strings.Contains(string(data), secretsFile) {
-		t.Errorf(".gitignore does not contain %q:\n%s", secretsFile, string(data))
+	if !strings.Contains(string(data), secretsIgnore) {
+		t.Errorf(".gitignore does not contain %q:\n%s", secretsIgnore, string(data))
 	}
 }
 
@@ -732,8 +735,8 @@ func TestRunInitIdempotent(t *testing.T) {
 
 	// .secrets should appear exactly once in .gitignore
 	data, _ := os.ReadFile(filepath.Join(dir, ".gitignore"))
-	count := strings.Count(string(data), secretsFile)
+	count := strings.Count(string(data), secretsIgnore)
 	if count != 1 {
-		t.Errorf(".gitignore contains %q %d times, want 1", secretsFile, count)
+		t.Errorf(".gitignore contains %q %d times, want 1", secretsIgnore, count)
 	}
 }

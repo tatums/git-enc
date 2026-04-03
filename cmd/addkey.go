@@ -55,7 +55,7 @@ func runAddKey(_ *cobra.Command, args []string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(os.Stderr, "Fetched %d SSH key(s) for github:%s\n", len(pubKeyLines), username)
+		fmt.Fprintf(os.Stderr, cDim("Fetched %d SSH key(s) for github:%s\n"), len(pubKeyLines), username)
 	} else {
 		data, err := os.ReadFile(target)
 		if err != nil {
@@ -77,7 +77,7 @@ func runAddKey(_ *cobra.Command, args []string) error {
 		}
 		r, err := agessh.ParseRecipient(line)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "skipping unsupported key type: %v\n", err)
+			fmt.Fprintf(os.Stderr, cYellow("skipping unsupported key type: %v\n"), err)
 			continue
 		}
 		recipients = append(recipients, r)
@@ -107,8 +107,8 @@ func runAddKey(_ *cobra.Command, args []string) error {
 		return fmt.Errorf("write slot file: %w", err)
 	}
 
-	fmt.Printf("Key slot written to %s (%d recipient key(s))\n", slotPath, len(recipients))
-	fmt.Printf("Stage and commit it:\n  git add %s && git commit -m 'add git-enc key slot for %s'\n", slotPath, name)
+	fmt.Printf("%s %s (%d recipient key(s))\n", cGreen("Key slot written to"), slotPath, len(recipients))
+	fmt.Printf("Stage and commit it:\n  %s\n", cCyan(fmt.Sprintf("git add %s && git commit -m 'add git-enc key slot for %s'", slotPath, name)))
 	return nil
 }
 

@@ -34,7 +34,7 @@ func runList(_ *cobra.Command, _ []string) error {
 
 	keys := env.Keys()
 	if len(keys) == 0 {
-		fmt.Println("(no secrets found)")
+		fmt.Println(cDim("(no secrets found)"))
 		return nil
 	}
 	for _, k := range keys {

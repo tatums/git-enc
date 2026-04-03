@@ -49,16 +49,16 @@ func runInit(_ *cobra.Command, _ []string) error {
 		}
 	}
 
-	fmt.Println("git-enc initialized.")
+	fmt.Println(cGreen(cBold("git-enc initialized.")))
 	fmt.Println()
-	fmt.Println("Next steps:")
+	fmt.Println(cBold("Next steps:"))
 	fmt.Println("  1. Generate and save a master key:")
-	fmt.Println(`       export GIT_ENC_MASTER_KEY=$(git-enc genkey)`)
-	fmt.Println(`       git-enc save-key`)
+	fmt.Println("  " + cCyan(`   export GIT_ENC_MASTER_KEY=$(git-enc genkey)`))
+	fmt.Println("  " + cCyan(`   git-enc save-key`))
 	fmt.Println("  2. Add your first secret:")
-	fmt.Println(`       git-enc set MY_SECRET "value"`)
+	fmt.Println("  " + cCyan(`   git-enc set MY_SECRET "value"`))
 	fmt.Println("  3. Encrypt and commit:")
-	fmt.Println(`       git-enc encrypt && git add .git-enc/secrets.enc && git commit -m "add secrets"`)
+	fmt.Println("  " + cCyan(`   git-enc encrypt && git add .git-enc/encrypted-secrets && git commit -m "add secrets"`))
 	return nil
 }
 
@@ -72,8 +72,8 @@ func ensureGitignore(root string) error {
 
 	lines := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
 	for _, line := range lines {
-		if strings.TrimSpace(line) == secretsFile {
-			fmt.Printf(".gitignore already contains %s — skipping\n", secretsFile)
+		if strings.TrimSpace(line) == secretsIgnore {
+			fmt.Printf(cYellow(".gitignore already contains %s — skipping\n"), secretsIgnore)
 			return nil
 		}
 	}
@@ -84,14 +84,14 @@ func ensureGitignore(root string) error {
 	}
 	defer f.Close()
 
-	entry := secretsFile + "\n"
+	entry := secretsIgnore + "\n"
 	if len(data) > 0 && !strings.HasSuffix(string(data), "\n") {
 		entry = "\n" + entry
 	}
 	if _, err := f.WriteString(entry); err != nil {
 		return fmt.Errorf("write .gitignore: %w", err)
 	}
-	fmt.Printf("Added %s to .gitignore\n", secretsFile)
+	fmt.Printf(cGreen("Added %s to .gitignore\n"), secretsIgnore)
 	return nil
 }
 
@@ -119,14 +119,14 @@ func installHook(root, hookName string) error {
 		if existing.Mode()&os.ModeSymlink != 0 {
 			target, _ := os.Readlink(dstAbs)
 			if target == symlinkTarget {
-				fmt.Printf("  .git/hooks/%s already installed\n", hookName)
+				fmt.Printf(cYellow("  .git/hooks/%s already installed\n"), hookName)
 				return nil
 			}
 		}
 		// It exists and is not our symlink: warn and skip
-		fmt.Printf("  WARNING: .git/hooks/%s already exists and is not a git-enc symlink.\n", hookName)
+		fmt.Printf("  %s .git/hooks/%s already exists and is not a git-enc symlink.\n", cYellow("WARNING:"), hookName)
 		fmt.Printf("           Skipping. To install manually, run:\n")
-		fmt.Printf("             ln -sf %s %s\n", symlinkTarget, dstAbs)
+		fmt.Printf("             %s\n", cCyan(fmt.Sprintf("ln -sf %s %s", symlinkTarget, dstAbs)))
 		return nil
 	}
 
@@ -136,6 +136,6 @@ func installHook(root, hookName string) error {
 	if err := os.Symlink(symlinkTarget, dstAbs); err != nil {
 		return fmt.Errorf("create symlink .git/hooks/%s: %w", hookName, err)
 	}
-	fmt.Printf("  Installed .git/hooks/%s → %s\n", hookName, symlinkTarget)
+	fmt.Printf("  %s .git/hooks/%s → %s\n", cGreen("Installed"), hookName, symlinkTarget)
 	return nil
 }

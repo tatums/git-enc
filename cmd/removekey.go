@@ -44,11 +44,11 @@ func runRemoveKey(_ *cobra.Command, args []string) error {
 		if err := os.Remove(slotPath); err != nil {
 			return fmt.Errorf("remove slot: %w", err)
 		}
-		fmt.Printf("Removed slot: %s\n", slotPath)
+		fmt.Printf("%s %s\n", cGreen("Removed slot:"), slotPath)
 		fmt.Println()
-		fmt.Println("WARNING: Key rotation is required to fully revoke access.")
+		fmt.Printf("%s Key rotation is required to fully revoke access.\n", cYellow("WARNING:"))
 		fmt.Println("  The removed developer still knows the old master key.")
-		fmt.Printf("  Run: git-enc remove-key %s --rotate\n", name)
+		fmt.Printf("  Run: %s\n", cCyan(fmt.Sprintf("git-enc remove-key %s --rotate", name)))
 		return nil
 	}
 
@@ -119,15 +119,15 @@ func runRemoveKey(_ *cobra.Command, args []string) error {
 		os.Remove(sp)
 	}
 
-	fmt.Printf("Removed slot: %s\n", slotPath)
-	fmt.Printf("Rotated master key — removed %d slot(s) (all encrypted the old key).\n", len(slots))
+	fmt.Printf("%s %s\n", cGreen("Removed slot:"), slotPath)
+	fmt.Printf("%s Rotated master key — removed %d slot(s) (all encrypted the old key).\n", cGreen("Rotated:"), len(slots))
 	fmt.Println()
-	fmt.Println("Next steps:")
+	fmt.Println(cBold("Next steps:"))
 	fmt.Println("  1. Re-add each developer (except the removed one):")
-	fmt.Println("       git-enc add-key github:<username>")
+	fmt.Println("  " + cCyan("   git-enc add-key github:<username>"))
 	fmt.Println("  2. Update CI/CD secrets with the new master key:")
-	fmt.Printf("       GIT_ENC_MASTER_KEY=%s\n", encoded)
+	fmt.Printf("  "+cCyan("   GIT_ENC_MASTER_KEY=%s\n"), encoded)
 	fmt.Println("  3. Stage and commit:")
-	fmt.Println("       git add .git-enc/ .secrets.enc && git commit -m 'revoke access and rotate key'")
+	fmt.Println("  " + cCyan("   git add .git-enc/ && git commit -m 'revoke access and rotate key'"))
 	return nil
 }

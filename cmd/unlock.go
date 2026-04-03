@@ -75,8 +75,8 @@ func runUnlock(_ *cobra.Command, _ []string) error {
 		}
 
 		slotName := strings.TrimSuffix(filepath.Base(slotPath), ".age")
-		fmt.Printf("Unlocked using slot: %s\n", slotName)
-		fmt.Printf("Master key saved to %s\n", keyFile)
+		fmt.Printf("%s %s\n", cGreen("Unlocked using slot:"), slotName)
+		fmt.Printf("%s %s\n", cGreen("Master key saved to"), keyFile)
 		return nil
 	}
 
@@ -113,7 +113,7 @@ func loadSSHIdentities() []age.Identity {
 		if err != nil {
 			var passphraseErr *ssh.PassphraseMissingError
 			if errors.As(err, &passphraseErr) {
-				fmt.Fprintf(os.Stderr, "[git-enc] skipping %s (passphrase-protected; run: ssh-add %s)\n", path, path)
+				fmt.Fprintf(os.Stderr, cDim("[git-enc] skipping %s (passphrase-protected; run: ssh-add %s)\n"), path, path)
 			}
 			continue
 		}

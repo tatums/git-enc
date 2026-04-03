@@ -17,8 +17,9 @@ import (
 )
 
 const (
-	secretsFile    = ".git-enc/secrets"
-	secretsEncFile = ".git-enc/secrets.enc"
+	secretsFile    = ".git-enc/decrypted-secrets/secrets"
+	secretsEncFile = ".git-enc/encrypted-secrets/secrets.enc"
+	secretsIgnore  = ".git-enc/decrypted-secrets"
 	slotDir        = ".git-enc/keys"
 	magicHeader    = "# git-enc v1"
 )
@@ -40,8 +41,9 @@ func generateRawKey() ([]byte, error) {
 var rootCmd = &cobra.Command{
 	Use:   "git-enc",
 	Short: "Encrypted secrets manager for git repos",
-	Long: `git-enc encrypts your .secrets (.env) file with AES-256-GCM and
-commits the encrypted .secrets.enc to git. The plaintext .secrets is gitignored.
+	Long: `git-enc encrypts your secrets file with AES-256-GCM and commits the
+encrypted version to git. The plaintext is kept in .git-enc/decrypted-secrets/
+(gitignored) and the encrypted copy lives in .git-enc/encrypted-secrets/.
 
 The master key is read from GIT_ENC_MASTER_KEY (env var) or ~/.config/git-enc/master.key.
 

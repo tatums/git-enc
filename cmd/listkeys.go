@@ -26,14 +26,14 @@ func runListKeys(_ *cobra.Command, _ []string) error {
 		return err
 	}
 	if len(slots) == 0 {
-		fmt.Println("No key slots found in .git-enc/keys/")
-		fmt.Println("Add one with: git-enc add-key github:<username>")
+		fmt.Println(cYellow("No key slots found in .git-enc/keys/"))
+		fmt.Println(cDim("Add one with: git-enc add-key github:<username>"))
 		return nil
 	}
 	fmt.Printf("%d key slot(s):\n", len(slots))
 	for _, s := range slots {
 		name := strings.TrimSuffix(filepath.Base(s), ".age")
-		fmt.Printf("  %s\n", name)
+		fmt.Printf("  %s\n", cCyan(name))
 	}
 	return nil
 }

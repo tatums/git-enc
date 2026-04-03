@@ -54,6 +54,6 @@ func runEncrypt(_ *cobra.Command, _ []string) error {
 		return fmt.Errorf("write %s: %w", secretsEncFile, err)
 	}
 
-	fmt.Printf("Encrypted %s → %s\n", secretsFile, secretsEncFile)
+	fmt.Printf("%s %s → %s\n", cGreen("Encrypted"), secretsFile, secretsEncFile)
 	return nil
 }

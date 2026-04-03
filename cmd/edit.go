@@ -31,10 +31,13 @@ func runEdit(_ *cobra.Command, _ []string) error {
 	secretsPath := filepath.Join(root, secretsFile)
 
 	if _, err := os.Stat(secretsPath); os.IsNotExist(err) {
+		if err := os.MkdirAll(filepath.Dir(secretsPath), 0755); err != nil {
+			return fmt.Errorf("create %s: %w", secretsFile, err)
+		}
 		if err := os.WriteFile(secretsPath, nil, 0600); err != nil {
 			return fmt.Errorf("create %s: %w", secretsFile, err)
 		}
-		fmt.Printf("Created %s\n", secretsFile)
+		fmt.Printf("%s %s\n", cGreen("Created"), secretsFile)
 	}
 
 	editor := os.Getenv("EDITOR")
@@ -54,7 +57,7 @@ func runEdit(_ *cobra.Command, _ []string) error {
 	}
 
 	if err := runEncrypt(nil, nil); err != nil {
-		fmt.Fprintf(os.Stderr, "Warning: could not encrypt: %v\n", err)
+		fmt.Fprintf(os.Stderr, "%s could not encrypt: %v\n", cYellow("Warning:"), err)
 		fmt.Fprintf(os.Stderr, "Run 'git-enc encrypt' once GIT_ENC_MASTER_KEY is set.\n")
 	}
 	return nil

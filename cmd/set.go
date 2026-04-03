@@ -39,6 +39,9 @@ func runSet(_ *cobra.Command, args []string) error {
 
 	// Create the file with restrictive permissions if it doesn't exist
 	if _, err := os.Stat(secretsPath); os.IsNotExist(err) {
+		if err := os.MkdirAll(filepath.Dir(secretsPath), 0755); err != nil {
+			return fmt.Errorf("create %s: %w", secretsFile, err)
+		}
 		if err := os.WriteFile(secretsPath, nil, 0600); err != nil {
 			return fmt.Errorf("create %s: %w", secretsFile, err)
 		}
@@ -57,14 +60,14 @@ func runSet(_ *cobra.Command, args []string) error {
 	}
 
 	if existed {
-		fmt.Printf("Updated %s\n", key)
+		fmt.Printf("%s %s\n", cYellow("Updated"), key)
 	} else {
-		fmt.Printf("Added %s\n", key)
+		fmt.Printf("%s %s\n", cGreen("Added"), key)
 	}
 
 	if err := runEncrypt(nil, nil); err != nil {
 		// Master key not set yet — that's okay, warn and move on
-		fmt.Fprintf(os.Stderr, "Warning: could not encrypt: %v\n", err)
+		fmt.Fprintf(os.Stderr, "%s could not encrypt: %v\n", cYellow("Warning:"), err)
 		fmt.Fprintf(os.Stderr, "Run 'git-enc encrypt' once GIT_ENC_MASTER_KEY is set.\n")
 	}
 	return nil

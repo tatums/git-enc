@@ -58,7 +58,7 @@ func runSaveKey(_ *cobra.Command, _ []string) error {
 		return fmt.Errorf("write key file: %w", err)
 	}
 
-	fmt.Printf("Master key saved to %s\n", keyFile)
-	fmt.Println("git-enc will now use this key automatically.")
+	fmt.Printf("%s %s\n", cGreen("Master key saved to"), keyFile)
+	fmt.Println(cDim("git-enc will now use this key automatically."))
 	return nil
 }

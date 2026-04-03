@@ -1,6 +1,6 @@
 # git-enc
 
-Safely commit secrets to git. git-enc encrypts `.git-enc/secrets` with AES-256-GCM so only the encrypted version ever enters your history. Git hooks handle encryption and decryption automatically — you just work normally.
+Safely commit secrets to git. git-enc encrypts your secrets with AES-256-GCM so only the encrypted version ever enters your history. Git hooks handle encryption and decryption automatically — you just work normally.
 
 ## Installation
 
@@ -23,12 +23,14 @@ go install github.com/tatums/git-enc@latest
 
 ```
 .git-enc/
-  secrets       ← your plaintext secrets (gitignored, never committed)
-  secrets.enc   ← encrypted (safe to commit)
-  keys/         ← per-developer SSH key slots (optional, committed)
+  decrypted-secrets/   ← gitignored, never committed
+    secrets            ← your plaintext secrets
+  encrypted-secrets/   ← safe to commit
+    secrets.enc        ← AES-256-GCM encrypted
+  keys/                ← per-developer SSH key slots (optional, committed)
 ```
 
-On every commit the `pre-commit` hook encrypts `.git-enc/secrets` and stages `.git-enc/secrets.enc`. On checkout and merge the hooks decrypt it back. You edit `.git-enc/secrets` directly; git-enc keeps `.git-enc/secrets.enc` in sync.
+On every commit the `pre-commit` hook encrypts `.git-enc/decrypted-secrets/secrets` and stages `.git-enc/encrypted-secrets/secrets.enc`. On checkout and merge the hooks decrypt it back. You edit `.git-enc/decrypted-secrets/secrets` directly; git-enc keeps `.git-enc/encrypted-secrets/secrets.enc` in sync.
 
 ---
 
@@ -49,7 +51,7 @@ git-enc set DB_HOST localhost
 git-enc set DB_PASSWORD "hunter2"
 
 # Commit
-git add .git-enc/secrets.enc
+git add .git-enc/encrypted-secrets
 git commit -m "add encrypted secrets"
 ```
 
@@ -93,8 +95,8 @@ If `unlock` fails, you don't have a slot yet — ask the repo owner to run `git-
 | `git-enc get KEY` | Print a secret value |
 | `git-enc list` | List all secret key names (values never shown) |
 | `git-enc edit` | Open secrets in `$EDITOR`, re-encrypts on close |
-| `git-enc encrypt` | Manually encrypt `.git-enc/secrets` |
-| `git-enc decrypt` | Manually decrypt `.git-enc/secrets.enc` |
+| `git-enc encrypt` | Manually encrypt `.git-enc/decrypted-secrets/secrets` |
+| `git-enc decrypt` | Manually decrypt `.git-enc/encrypted-secrets/secrets.enc` |
 | `git-enc add-key` | Add an SSH key slot for a developer |
 | `git-enc unlock` | Unlock the repo using your SSH key slot |
 | `git-enc list-keys` | List developers with key slots |
@@ -158,7 +160,7 @@ git-enc add-key github:alice
 git-enc add-key github:bob
 
 # 4. Commit
-git add .git-enc/
+git add .git-enc/encrypted-secrets .git-enc/keys
 git commit -m "add encrypted secrets and key slots"
 ```
 
@@ -183,7 +185,7 @@ Removing a slot alone is not enough — the developer already knows the old key.
 
 ```bash
 git-enc remove-key charlie --rotate
-git add .git-enc/ .git-enc/secrets.enc
+git add .git-enc/
 git commit -m "revoke charlie's access"
 # Update GIT_ENC_MASTER_KEY in CI/CD with the new key printed above
 # Re-add remaining developers: git-enc add-key github:alice ...
@@ -196,7 +198,7 @@ git-enc decrypt
 export GIT_ENC_MASTER_KEY=$(git-enc genkey)
 git-enc save-key
 git-enc encrypt
-git add .git-enc/secrets.enc
+git add .git-enc/encrypted-secrets
 git commit -m "rotate master key"
 # Update the key in CI/CD and anywhere else it's stored
 ```

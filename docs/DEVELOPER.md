@@ -45,6 +45,7 @@ go test ./...
 ```
 cmd/
   root.go         constants, getMasterKey(), atomicWrite(), AES-256-GCM helpers, EnvFile parser
+  color.go        ANSI color helpers (cGreen, cYellow, cRed, cCyan, cBold, cDim)
   genkey.go       git-enc genkey
   savekey.go      git-enc save-key
   init.go         git-enc init
@@ -59,14 +60,60 @@ cmd/
   listkeys.go     git-enc list-keys
   removekey.go    git-enc remove-key
   commands_test.go
-hooks/
-  pre-commit
-  post-checkout
-  post-merge
+  hookfiles/
+    pre-commit    embedded hook scripts (written to <repo>/hooks/ by git-enc init)
+    post-checkout
+    post-merge
 docs/
   DEVELOPER.md
 main.go
 ```
+
+**Runtime layout inside a repo using git-enc:**
+
+```
+.git-enc/
+  decrypted-secrets/   ← gitignored, never committed
+    secrets            ← plaintext secrets (.env format)
+  encrypted-secrets/   ← committed to git
+    secrets.enc        ← AES-256-GCM encrypted
+  keys/                ← committed, optional
+    alice.age          ← per-developer SSH key slots
+hooks/
+  pre-commit           ← written by git-enc init (symlinked from .git/hooks/)
+  post-checkout
+  post-merge
+```
+
+The directory names are intentionally self-documenting: `decrypted-secrets` makes it obvious the contents are sensitive and unencrypted; `encrypted-secrets` makes it obvious the contents are safe to commit. The folder structure also leaves room for managing multiple secret files in the future.
+
+### Terminal colors
+
+`cmd/color.go` provides ANSI color helpers used across all commands. Colors are automatically disabled when:
+
+- `NO_COLOR` is set (any value)
+- `TERM=dumb`
+- stdout is not a TTY (e.g. piped output or scripts)
+
+Color conventions:
+
+| Color | Used for |
+|-------|----------|
+| Green | Success actions: `Added`, `Created`, `Installed`, `Encrypted`, `Decrypted`, `Unlocked`, `Removed`, `Master key saved` |
+| Yellow | Non-fatal states: `Updated`, `WARNING:`, `Warning:`, already-installed, skipping, empty-state messages |
+| Cyan | Command snippets in next-steps hints |
+| Bold | Section headers (`Next steps:`, `git-enc initialized.`) |
+| Dim | Secondary info lines and passphrase-skip notices |
+
+To add color to a new message, import the helpers from the same package:
+
+```go
+fmt.Printf("%s %s\n", cGreen("Created"), path)   // success
+fmt.Printf("%s something: %v\n", cYellow("Warning:"), err) // warning
+fmt.Println(cCyan("git-enc set KEY value"))        // code hint
+```
+
+---
 
 ### Key resolution order
 
@@ -82,6 +129,10 @@ Slots use [`filippo.io/age`](https://pkg.go.dev/filippo.io/age) with SSH recipie
 `add-key github:<username>` fetches all of the user's public keys from `https://github.com/<username>.keys` and encrypts to all of them in a single slot file — the slot works on any of the developer's machines.
 
 `unlock` scans `~/.ssh/id_ed25519`, `~/.ssh/id_rsa`, and `~/.ssh/id_ecdsa`. Passphrase-protected keys are skipped with a message; load them first with `ssh-add`.
+
+### Git hooks
+
+The three hook scripts (`pre-commit`, `post-checkout`, `post-merge`) are embedded in the binary from `cmd/hookfiles/` using Go's `embed` package. `git-enc init` writes them to `<repo>/hooks/` and creates `.git/hooks/` symlinks pointing to `../../hooks/<hook>`. This means the hooks work for any installed user, not just those who cloned the git-enc source repo.
 
 ---
 
