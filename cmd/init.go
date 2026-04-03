@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"embed"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -8,6 +9,9 @@ import (
 
 	"github.com/spf13/cobra"
 )
+
+//go:embed hookfiles/*
+var hookFiles embed.FS
 
 var initCmd = &cobra.Command{
 	Use:   "init",
@@ -92,19 +96,21 @@ func ensureGitignore(root string) error {
 }
 
 func installHook(root, hookName string) error {
-	srcRel := filepath.Join("hooks", hookName) // relative to repo root
-	srcAbs := filepath.Join(root, srcRel)
+	srcAbs := filepath.Join(root, "hooks", hookName)
 	dstAbs := filepath.Join(root, ".git", "hooks", hookName)
 	// relative symlink target from .git/hooks/<hook> → ../../hooks/<hook>
 	symlinkTarget := filepath.Join("..", "..", "hooks", hookName)
 
-	// Ensure hook source exists and is executable
-	if _, err := os.Stat(srcAbs); os.IsNotExist(err) {
-		fmt.Printf("  hooks/%s not found — skipping (run from the git-enc repo)\n", hookName)
-		return nil
+	// Write the embedded hook script to <root>/hooks/<hookName>
+	content, err := hookFiles.ReadFile("hookfiles/" + hookName)
+	if err != nil {
+		return fmt.Errorf("embedded hook %s not found: %w", hookName, err)
 	}
-	if err := os.Chmod(srcAbs, 0755); err != nil {
-		return fmt.Errorf("chmod hooks/%s: %w", hookName, err)
+	if err := os.MkdirAll(filepath.Dir(srcAbs), 0755); err != nil {
+		return fmt.Errorf("create hooks directory: %w", err)
+	}
+	if err := os.WriteFile(srcAbs, content, 0755); err != nil {
+		return fmt.Errorf("write hooks/%s: %w", hookName, err)
 	}
 
 	// Check if destination already exists
