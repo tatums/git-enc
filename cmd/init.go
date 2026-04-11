@@ -38,7 +38,10 @@ func runInit(_ *cobra.Command, _ []string) error {
 		return err
 	}
 
-	if err := ensureGitignore(root); err != nil {
+	if err := ensureGitignore(root, secretsIgnore); err != nil {
+		return err
+	}
+	if err := ensureGitignore(root, keyIgnore); err != nil {
 		return err
 	}
 
@@ -62,7 +65,7 @@ func runInit(_ *cobra.Command, _ []string) error {
 	return nil
 }
 
-func ensureGitignore(root string) error {
+func ensureGitignore(root, entry string) error {
 	gitignorePath := filepath.Join(root, ".gitignore")
 
 	data, err := os.ReadFile(gitignorePath)
@@ -72,8 +75,8 @@ func ensureGitignore(root string) error {
 
 	lines := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
 	for _, line := range lines {
-		if strings.TrimSpace(line) == secretsIgnore {
-			fmt.Printf(cYellow(".gitignore already contains %s — skipping\n"), secretsIgnore)
+		if strings.TrimSpace(line) == entry {
+			fmt.Printf(cYellow(".gitignore already contains %s — skipping\n"), entry)
 			return nil
 		}
 	}
@@ -84,14 +87,14 @@ func ensureGitignore(root string) error {
 	}
 	defer f.Close()
 
-	entry := secretsIgnore + "\n"
+	line := entry + "\n"
 	if len(data) > 0 && !strings.HasSuffix(string(data), "\n") {
-		entry = "\n" + entry
+		line = "\n" + line
 	}
-	if _, err := f.WriteString(entry); err != nil {
+	if _, err := f.WriteString(line); err != nil {
 		return fmt.Errorf("write .gitignore: %w", err)
 	}
-	fmt.Printf(cGreen("Added %s to .gitignore\n"), secretsIgnore)
+	fmt.Printf(cGreen("Added %s to .gitignore\n"), entry)
 	return nil
 }
 

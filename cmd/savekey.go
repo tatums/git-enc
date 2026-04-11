@@ -11,9 +11,9 @@ import (
 
 var saveKeyCmd = &cobra.Command{
 	Use:   "save-key",
-	Short: "Save GIT_ENC_MASTER_KEY to ~/.config/git-enc/master.key",
+	Short: "Save GIT_ENC_MASTER_KEY to .git-enc/master.key",
 	Long: `Reads GIT_ENC_MASTER_KEY from the environment and writes it to
-~/.config/git-enc/master.key with 0600 permissions.
+.git-enc/master.key (gitignored) with 0600 permissions.
 
 After saving, git-enc will use the key file automatically — no need to set
 GIT_ENC_MASTER_KEY in your shell profile.
@@ -43,22 +43,17 @@ func runSaveKey(_ *cobra.Command, _ []string) error {
 		return fmt.Errorf("GIT_ENC_MASTER_KEY must decode to exactly 32 bytes (got %d)", len(key))
 	}
 
-	home, err := userHomeDirFn()
+	root, err := getRepoRoot()
 	if err != nil {
-		return fmt.Errorf("resolve home directory: %w", err)
+		return fmt.Errorf("resolve repo root: %w", err)
 	}
 
-	dir := filepath.Join(home, ".config", "git-enc")
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return fmt.Errorf("create %s: %w", dir, err)
-	}
-
-	keyFile := filepath.Join(dir, "master.key")
-	if err := atomicWrite(keyFile, []byte(raw+"\n"), 0600); err != nil {
+	kf := filepath.Join(root, keyFile)
+	if err := atomicWrite(kf, []byte(raw+"\n"), 0600); err != nil {
 		return fmt.Errorf("write key file: %w", err)
 	}
 
-	fmt.Printf("%s %s\n", cGreen("Master key saved to"), keyFile)
+	fmt.Printf("%s %s\n", cGreen("Master key saved to"), kf)
 	fmt.Println(cDim("git-enc will now use this key automatically."))
 	return nil
 }

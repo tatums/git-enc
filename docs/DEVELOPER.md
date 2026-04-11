@@ -120,7 +120,7 @@ fmt.Println(cCyan("git-enc set KEY value"))        // code hint
 `getMasterKey()` in `cmd/root.go`:
 
 1. `GIT_ENC_MASTER_KEY` environment variable
-2. `~/.config/git-enc/master.key` (written by `git-enc save-key` or `git-enc unlock`)
+2. `.git-enc/master.key` in the repo root (written by `git-enc save-key` or `git-enc unlock`, gitignored)
 
 ### SSH key slots
 
@@ -162,7 +162,7 @@ A fresh random nonce is generated on every encryption — identical plaintext al
 
 ## Security properties
 
-- The master key is never stored in plaintext in the repo — only in `GIT_ENC_MASTER_KEY`, `~/.config/git-enc/master.key` (0600), or inside age-encrypted slot files
+- The master key is never stored in plaintext in the repo — only in `GIT_ENC_MASTER_KEY`, `.git-enc/master.key` (0600, gitignored), or inside age-encrypted slot files
 - `.git-enc/secrets` is written with `0600` permissions (owner read/write only)
 - The `pre-commit` hook aborts the commit if `.git-enc/secrets` is accidentally staged
 - Revoking SSH slot access requires key rotation (`remove-key --rotate`) because the removed developer already holds a copy of the old master key

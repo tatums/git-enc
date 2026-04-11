@@ -100,16 +100,12 @@ func runRemoveKey(_ *cobra.Command, args []string) error {
 
 	// Save new key to key file
 	encoded := base64.StdEncoding.EncodeToString(newKey)
-	home, err := userHomeDirFn()
+	repoRoot, err := getRepoRoot()
 	if err != nil {
-		return fmt.Errorf("resolve home directory: %w", err)
+		return fmt.Errorf("resolve repo root: %w", err)
 	}
-	dir := filepath.Join(home, ".config", "git-enc")
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return fmt.Errorf("create %s: %w", dir, err)
-	}
-	keyFile := filepath.Join(dir, "master.key")
-	if err := atomicWrite(keyFile, []byte(encoded+"\n"), 0600); err != nil {
+	kf := filepath.Join(repoRoot, keyFile)
+	if err := atomicWrite(kf, []byte(encoded+"\n"), 0600); err != nil {
 		return fmt.Errorf("save new key file: %w", err)
 	}
 

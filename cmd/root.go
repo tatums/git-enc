@@ -21,6 +21,8 @@ const (
 	secretsEncFile = ".git-enc/encrypted-secrets/secrets.enc"
 	secretsIgnore  = ".git-enc/decrypted-secrets"
 	slotDir        = ".git-enc/keys"
+	keyFile        = ".git-enc/master.key"
+	keyIgnore      = ".git-enc/*.key"
 	magicHeader    = "# git-enc v1"
 )
 
@@ -45,7 +47,7 @@ var rootCmd = &cobra.Command{
 encrypted version to git. The plaintext is kept in .git-enc/decrypted-secrets/
 (gitignored) and the encrypted copy lives in .git-enc/encrypted-secrets/.
 
-The master key is read from GIT_ENC_MASTER_KEY (env var) or ~/.config/git-enc/master.key.
+The master key is read from GIT_ENC_MASTER_KEY (env var) or .git-enc/master.key (gitignored).
 
 Quick start:
   export GIT_ENC_MASTER_KEY=$(git-enc genkey)
@@ -63,7 +65,7 @@ func Execute() {
 
 // getMasterKey resolves the AES key (32 bytes).
 // Priority 1: GIT_ENC_MASTER_KEY environment variable.
-// Priority 2: ~/.config/git-enc/master.key key file.
+// Priority 2: .git-enc/master.key in the repo root.
 func getMasterKey() ([]byte, error) {
 	if raw := os.Getenv("GIT_ENC_MASTER_KEY"); raw != "" {
 		key, err := base64.StdEncoding.DecodeString(raw)
@@ -76,16 +78,16 @@ func getMasterKey() ([]byte, error) {
 		return key, nil
 	}
 
-	if home, err := userHomeDirFn(); err == nil {
-		keyFile := filepath.Join(home, ".config", "git-enc", "master.key")
-		if data, err := os.ReadFile(keyFile); err == nil {
+	if root, err := getRepoRoot(); err == nil {
+		kf := filepath.Join(root, keyFile)
+		if data, err := os.ReadFile(kf); err == nil {
 			raw := strings.TrimSpace(string(data))
 			key, err := base64.StdEncoding.DecodeString(raw)
 			if err != nil {
-				return nil, fmt.Errorf("key file %s is not valid base64: %w", keyFile, err)
+				return nil, fmt.Errorf("key file %s is not valid base64: %w", kf, err)
 			}
 			if len(key) != 32 {
-				return nil, fmt.Errorf("key file %s must decode to exactly 32 bytes (got %d)", keyFile, len(key))
+				return nil, fmt.Errorf("key file %s must decode to exactly 32 bytes (got %d)", kf, len(key))
 			}
 			return key, nil
 		}

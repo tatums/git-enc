@@ -1,3 +1,2 @@
-dist/
 git-enc
-.git-enc/secrets
+.git-enc/decrypted-secrets

@@ -28,6 +28,7 @@ go install github.com/tatums/git-enc@latest
   encrypted-secrets/   ← safe to commit
     secrets.enc        ← AES-256-GCM encrypted
   keys/                ← per-developer SSH key slots (optional, committed)
+  master.key           ← gitignored, your local copy of the master key
 ```
 
 On every commit the `pre-commit` hook encrypts `.git-enc/decrypted-secrets/secrets` and stages `.git-enc/encrypted-secrets/secrets.enc`. On checkout and merge the hooks decrypt it back. You edit `.git-enc/decrypted-secrets/secrets` directly; git-enc keeps `.git-enc/encrypted-secrets/secrets.enc` in sync.
@@ -60,11 +61,11 @@ Store the key somewhere safe — a password manager or CI secret. It cannot be r
 ### 2. Set up on a new machine (shared key)
 
 ```bash
-export GIT_ENC_MASTER_KEY="<your key>"
-git-enc save-key
 git clone <repo>
 cd <repo>
 git-enc init
+export GIT_ENC_MASTER_KEY="<your key>"
+git-enc save-key
 ```
 
 The `post-checkout` hook decrypts secrets automatically after `git clone` if the key is already set.
@@ -89,7 +90,7 @@ If `unlock` fails, you don't have a slot yet — ask the repo owner to run `git-
 | Command | Description |
 |---|---|
 | `git-enc genkey` | Generate a new 256-bit master key |
-| `git-enc save-key` | Save `GIT_ENC_MASTER_KEY` to `~/.config/git-enc/master.key` |
+| `git-enc save-key` | Save `GIT_ENC_MASTER_KEY` to `.git-enc/master.key` (gitignored) |
 | `git-enc init` | Add secrets to `.gitignore`, install git hooks |
 | `git-enc set KEY VALUE` | Add or update a secret |
 | `git-enc get KEY` | Print a secret value |
@@ -136,7 +137,7 @@ git-enc save-key
 
 | Where | How |
 |---|---|
-| Local development | `git-enc save-key` → `~/.config/git-enc/master.key` |
+| Local development | `git-enc save-key` → `.git-enc/master.key` (gitignored) |
 | GitHub Actions | Repository secret `GIT_ENC_MASTER_KEY` |
 | Other CI | Environment variable `GIT_ENC_MASTER_KEY` |
 
@@ -175,7 +176,7 @@ git-enc init
 git-enc unlock   # decrypts your slot using ~/.ssh/id_ed25519 (or id_rsa / id_ecdsa)
 ```
 
-`unlock` writes the master key to `~/.config/git-enc/master.key`. After that, all git-enc commands and hooks work automatically — no environment variable needed.
+`unlock` writes the master key to `.git-enc/master.key` (gitignored). After that, all git-enc commands and hooks work automatically — no environment variable needed.
 
 If `unlock` can't find your key, ask the repo owner to run `git-enc add-key github:<your-username>`.
 

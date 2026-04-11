@@ -23,7 +23,7 @@ var unlockCmd = &cobra.Command{
 	Long: `Scans .git-enc/keys/ for encrypted key slots and tries to decrypt one
 using your local SSH private keys (~/.ssh/id_ed25519, id_rsa, id_ecdsa).
 
-On success, writes the master key to ~/.config/git-enc/master.key so all
+On success, writes the master key to .git-enc/master.key (gitignored) so all
 git-enc commands work without setting GIT_ENC_MASTER_KEY.
 
 Passphrase-protected keys are skipped. Load them with ssh-add first:
@@ -61,22 +61,18 @@ func runUnlock(_ *cobra.Command, _ []string) error {
 		}
 
 		encoded := base64.StdEncoding.EncodeToString(masterKey)
-		home, err := userHomeDirFn()
+		root, err := getRepoRoot()
 		if err != nil {
-			return fmt.Errorf("resolve home directory: %w", err)
+			return fmt.Errorf("resolve repo root: %w", err)
 		}
-		dir := filepath.Join(home, ".config", "git-enc")
-		if err := os.MkdirAll(dir, 0700); err != nil {
-			return fmt.Errorf("create %s: %w", dir, err)
-		}
-		keyFile := filepath.Join(dir, "master.key")
-		if err := atomicWrite(keyFile, []byte(encoded+"\n"), 0600); err != nil {
+		kf := filepath.Join(root, keyFile)
+		if err := atomicWrite(kf, []byte(encoded+"\n"), 0600); err != nil {
 			return fmt.Errorf("write key file: %w", err)
 		}
 
 		slotName := strings.TrimSuffix(filepath.Base(slotPath), ".age")
 		fmt.Printf("%s %s\n", cGreen("Unlocked using slot:"), slotName)
-		fmt.Printf("%s %s\n", cGreen("Master key saved to"), keyFile)
+		fmt.Printf("%s %s\n", cGreen("Master key saved to"), kf)
 		return nil
 	}
 
