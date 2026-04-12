@@ -4,18 +4,26 @@ Safely commit secrets to git. git-enc encrypts your secrets with AES-256-GCM so 
 
 ## Installation
 
-**Homebrew**
+**macOS**
 ```bash
 brew tap tatums/git-enc
 brew install git-enc
 ```
 
-**go install**
+**Linux**
 ```bash
+curl -Lo git-enc https://github.com/tatums/git-enc/releases/latest/download/git-enc-linux-amd64
+chmod +x git-enc
+sudo mv git-enc /usr/local/bin/
+```
+
+**Windows**
+```powershell
+# via go install
 go install github.com/tatums/git-enc@latest
 ```
 
-**Binary download** — macOS, Linux, and Windows builds are on the [Releases](https://github.com/tatums/git-enc/releases) page.
+**Binary download** — pre-built binaries for macOS, Linux, and Windows are on the [Releases](https://github.com/tatums/git-enc/releases) page.
 
 ---
 
@@ -41,7 +49,13 @@ The default environment is named `secrets`. Use `-e <name>` to work with other e
 
 ## Getting started
 
-### 1. Set up a new repo
+There are two ways to manage the master key: a **pre-shared single key** (simpler) or **SSH key slots** (no key sharing needed). Choose one approach for your repo, or use both together — for example, SSH slots for developers and the shared key as a CI/CD secret.
+
+### Using a pre-shared single key
+
+Everyone on the team shares the same master key. Distribute it via a password manager or CI secret.
+
+**Set up a new repo**
 
 ```bash
 # Generate a master key and save it locally
@@ -62,7 +76,7 @@ git commit -m "add encrypted secrets"
 
 Store the key somewhere safe — a password manager or CI secret. It cannot be recovered if lost.
 
-### 2. Set up on a new machine (shared key)
+**Set up on a new machine**
 
 ```bash
 git clone <repo>
@@ -74,9 +88,34 @@ git-enc save-key
 
 The `post-checkout` hook decrypts secrets automatically after `git clone` if the key is already set.
 
-### 3. Set up on a new machine (SSH key slots)
+### Using key-slots
 
-If the repo uses SSH key slots, no key sharing is needed:
+Each developer gets their own encrypted slot — no shared key to distribute. Anyone with a slot can unlock the repo using their SSH key.
+
+**Set up a new repo**
+
+```bash
+# Generate a master key and save it locally
+export GIT_ENC_MASTER_KEY=$(git-enc genkey)
+git-enc save-key
+
+# Initialize the repo and add secrets
+git-enc init
+git-enc set DB_HOST localhost
+git-enc set DB_PASSWORD "hunter2"
+
+# Add a slot for each developer (including yourself)
+git-enc add-key github:alice
+git-enc add-key github:bob
+
+# Commit
+git add .git-enc/encrypted-secrets .git-enc/keys
+git commit -m "add encrypted secrets and key slots"
+```
+
+`add-key` fetches the developer's public keys from GitHub automatically. Pass a path to a local `.pub` file instead if needed.
+
+**Set up on a new machine**
 
 ```bash
 git clone <repo>
