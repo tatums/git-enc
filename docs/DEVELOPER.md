@@ -44,7 +44,7 @@ go test ./...
 
 ```
 cmd/
-  root.go         constants, getMasterKey(), atomicWrite(), AES-256-GCM helpers, EnvFile parser
+  root.go         envName flag, getSecretsFile/getSecretsEncFile, getMasterKey(), atomicWrite(), AES-256-GCM helpers, EnvFile parser
   color.go        ANSI color helpers (cGreen, cYellow, cRed, cCyan, cBold, cDim)
   genkey.go       git-enc genkey
   savekey.go      git-enc save-key
@@ -74,9 +74,11 @@ main.go
 ```
 .git-enc/
   decrypted-secrets/   ← gitignored, never committed
-    secrets            ← plaintext secrets (.env format)
+    secrets            ← default environment (.env format)
+    staging            ← additional environment (optional)
   encrypted-secrets/   ← committed to git
-    secrets.enc        ← AES-256-GCM encrypted
+    secrets.enc        ← AES-256-GCM encrypted (default)
+    staging.enc        ← encrypted staging environment (optional)
   keys/                ← committed, optional
     alice.age          ← per-developer SSH key slots
 hooks/
@@ -85,7 +87,17 @@ hooks/
   post-merge
 ```
 
-The directory names are intentionally self-documenting: `decrypted-secrets` makes it obvious the contents are sensitive and unencrypted; `encrypted-secrets` makes it obvious the contents are safe to commit. The folder structure also leaves room for managing multiple secret files in the future.
+The directory names are intentionally self-documenting: `decrypted-secrets` makes it obvious the contents are sensitive and unencrypted; `encrypted-secrets` makes it obvious the contents are safe to commit. Each file in `decrypted-secrets/` corresponds to a named environment; its encrypted counterpart is `encrypted-secrets/<name>.enc`. The default environment is `secrets`.
+
+### Multi-environment support
+
+All commands accept `-e <name>` / `--env <name>` to target a specific environment. The hooks automatically loop over every `*.enc` file in `encrypted-secrets/` so new environments are picked up without any hook changes.
+
+```bash
+git-enc -e staging set DB_HOST staging.example.com
+git-enc -e staging encrypt
+git-enc -e staging decrypt
+```
 
 ### Terminal colors
 
@@ -138,7 +150,7 @@ The three hook scripts (`pre-commit`, `post-checkout`, `post-merge`) are embedde
 
 ## Encrypted file format
 
-`.git-enc/secrets.enc` is a text file:
+`.git-enc/encrypted-secrets/<env>.enc` is a text file:
 
 ```
 # git-enc v1
@@ -163,8 +175,8 @@ A fresh random nonce is generated on every encryption — identical plaintext al
 ## Security properties
 
 - The master key is never stored in plaintext in the repo — only in `GIT_ENC_MASTER_KEY`, `.git-enc/master.key` (0600, gitignored), or inside age-encrypted slot files
-- `.git-enc/secrets` is written with `0600` permissions (owner read/write only)
-- The `pre-commit` hook aborts the commit if `.git-enc/secrets` is accidentally staged
+- Decrypted secret files are written with `0600` permissions (owner read/write only)
+- The `pre-commit` hook aborts the commit if anything under `.git-enc/decrypted-secrets/` is accidentally staged
 - Revoking SSH slot access requires key rotation (`remove-key --rotate`) because the removed developer already holds a copy of the old master key
 
 ---

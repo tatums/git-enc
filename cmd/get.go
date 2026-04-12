@@ -34,16 +34,16 @@ func runGet(_ *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	secretsPath := filepath.Join(root, secretsFile)
+	secretsPath := filepath.Join(root, getSecretsFile())
 
 	env, err := LoadEnvFile(secretsPath)
 	if err != nil {
-		return fmt.Errorf("read %s: %w\n\nRun 'git-enc decrypt' first", secretsFile, err)
+		return fmt.Errorf("read %s: %w\n\nRun 'git-enc decrypt' first", getSecretsFile(), err)
 	}
 
 	value, ok := env.Get(key)
 	if !ok {
-		return fmt.Errorf("key %q not found in %s", key, secretsFile)
+		return fmt.Errorf("key %q not found in %s", key, getSecretsFile())
 	}
 
 	fmt.Println(value)

@@ -35,28 +35,28 @@ func runSet(_ *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	secretsPath := filepath.Join(root, secretsFile)
+	secretsPath := filepath.Join(root, getSecretsFile())
 
 	// Create the file with restrictive permissions if it doesn't exist
 	if _, err := os.Stat(secretsPath); os.IsNotExist(err) {
 		if err := os.MkdirAll(filepath.Dir(secretsPath), 0755); err != nil {
-			return fmt.Errorf("create %s: %w", secretsFile, err)
+			return fmt.Errorf("create %s: %w", getSecretsFile(), err)
 		}
 		if err := os.WriteFile(secretsPath, nil, 0600); err != nil {
-			return fmt.Errorf("create %s: %w", secretsFile, err)
+			return fmt.Errorf("create %s: %w", getSecretsFile(), err)
 		}
 	}
 
 	env, err := LoadEnvFile(secretsPath)
 	if err != nil {
-		return fmt.Errorf("read %s: %w", secretsFile, err)
+		return fmt.Errorf("read %s: %w", getSecretsFile(), err)
 	}
 
 	_, existed := env.Get(key)
 	env.Set(key, value)
 
 	if err := atomicWrite(secretsPath, env.Marshal(), 0600); err != nil {
-		return fmt.Errorf("write %s: %w", secretsFile, err)
+		return fmt.Errorf("write %s: %w", getSecretsFile(), err)
 	}
 
 	if existed {

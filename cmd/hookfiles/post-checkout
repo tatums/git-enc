@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # git-enc post-checkout hook
-# Automatically decrypts encrypted-secrets/secrets.enc after a branch checkout.
+# Automatically decrypts all encrypted-secrets/*.enc files after a branch checkout.
 #
 # Arguments passed by git:
 #   $1 = previous HEAD sha
@@ -34,12 +34,12 @@ DSECRETS=$(_find_git_enc 2>/dev/null) || {
 }
 
 REPO_ROOT=$(git rev-parse --show-toplevel)
-SECRETS_ENC_FILE="$REPO_ROOT/.git-enc/encrypted-secrets/secrets.enc"
 
-if [[ ! -f "$SECRETS_ENC_FILE" ]]; then
-  exit 0
-fi
-
-if ! "$DSECRETS" decrypt 2>/dev/null; then
-  echo "[git-enc] WARNING: encrypted-secrets/secrets.enc not decrypted — run 'git-enc decrypt' once your key is available." >&2
-fi
+# ── decrypt all environments ─────────────────────────────────────────────────
+shopt -s nullglob
+for enc_file in "$REPO_ROOT/.git-enc/encrypted-secrets/"*.enc; do
+  env_name=$(basename "$enc_file" .enc)
+  if ! "$DSECRETS" -e "$env_name" decrypt 2>/dev/null; then
+    echo "[git-enc] WARNING: $env_name not decrypted — run 'git-enc -e $env_name decrypt' once your key is available." >&2
+  fi
+done

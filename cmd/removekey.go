@@ -64,12 +64,12 @@ func runRemoveKey(_ *cobra.Command, args []string) error {
 		return fmt.Errorf("need current master key to rotate: %w", err)
 	}
 
-	encPath := filepath.Join(root, secretsEncFile)
-	secretsPath := filepath.Join(root, secretsFile)
+	encPath := filepath.Join(root, getSecretsEncFile())
+	secretsPath := filepath.Join(root, getSecretsFile())
 
 	encData, err := os.ReadFile(encPath)
 	if err != nil {
-		return fmt.Errorf("read %s: %w", secretsEncFile, err)
+		return fmt.Errorf("read %s: %w", getSecretsEncFile(), err)
 	}
 	plaintext, err := decryptAES256GCM(oldKey, encData)
 	if err != nil {
@@ -88,13 +88,13 @@ func runRemoveKey(_ *cobra.Command, args []string) error {
 		return fmt.Errorf("re-encrypt with new key: %w", err)
 	}
 	if err := atomicWrite(encPath, encrypted, 0644); err != nil {
-		return fmt.Errorf("write %s: %w", secretsEncFile, err)
+		return fmt.Errorf("write %s: %w", getSecretsEncFile(), err)
 	}
 
 	// Also re-write .secrets if it exists
 	if _, err := os.Stat(secretsPath); err == nil {
 		if err := atomicWrite(secretsPath, plaintext, 0600); err != nil {
-			return fmt.Errorf("write %s: %w", secretsFile, err)
+			return fmt.Errorf("write %s: %w", getSecretsFile(), err)
 		}
 	}
 

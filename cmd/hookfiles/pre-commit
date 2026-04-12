@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # git-enc pre-commit hook
-# Automatically encrypts decrypted-secrets/secrets before a commit and stages encrypted-secrets/secrets.enc.
+# Automatically encrypts all decrypted-secrets/* files before a commit and stages their .enc counterparts.
 set -euo pipefail
 
 # ── locate git-enc binary ────────────────────────────────────────────────────
@@ -26,8 +26,6 @@ DSECRETS=$(_find_git_enc 2>/dev/null) || {
 }
 
 REPO_ROOT=$(git rev-parse --show-toplevel)
-SECRETS_FILE="$REPO_ROOT/.git-enc/decrypted-secrets/secrets"
-SECRETS_ENC_FILE="$REPO_ROOT/.git-enc/encrypted-secrets/secrets.enc"
 
 # ── safety: abort if decrypted-secrets is being staged ──────────────────────
 if git diff --cached --name-only | grep -q "^\.git-enc/decrypted-secrets/"; then
@@ -38,16 +36,16 @@ if git diff --cached --name-only | grep -q "^\.git-enc/decrypted-secrets/"; then
   exit 1
 fi
 
-# ── nothing to do if secrets file does not exist ────────────────────────────
-if [[ ! -f "$SECRETS_FILE" ]]; then
-  exit 0
-fi
-
-# ── encrypt and stage ────────────────────────────────────────────────────────
-if "$DSECRETS" encrypt >&2; then
-  git add "$SECRETS_ENC_FILE"
-  echo "[git-enc] secrets encrypted and $SECRETS_ENC_FILE staged." >&2
-else
-  echo "[git-enc] WARNING: could not encrypt secrets (no master key?) — committing without updating encrypted-secrets/secrets.enc." >&2
-  echo "[git-enc] Set your key and run 'git-enc encrypt' before pushing." >&2
-fi
+# ── encrypt all environments and stage their .enc files ─────────────────────
+shopt -s nullglob
+for secrets_file in "$REPO_ROOT/.git-enc/decrypted-secrets/"*; do
+  env_name=$(basename "$secrets_file")
+  enc_file="$REPO_ROOT/.git-enc/encrypted-secrets/${env_name}.enc"
+  if "$DSECRETS" -e "$env_name" encrypt >&2; then
+    git add "$enc_file"
+    echo "[git-enc] $env_name encrypted and ${env_name}.enc staged." >&2
+  else
+    echo "[git-enc] WARNING: could not encrypt $env_name (no master key?) — skipping." >&2
+    echo "[git-enc] Set your key and run 'git-enc -e $env_name encrypt' before pushing." >&2
+  fi
+done

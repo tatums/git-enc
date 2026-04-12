@@ -17,16 +17,20 @@ import (
 )
 
 const (
-	secretsFile    = ".git-enc/decrypted-secrets/secrets"
-	secretsEncFile = ".git-enc/encrypted-secrets/secrets.enc"
-	secretsIgnore  = ".git-enc/decrypted-secrets"
-	slotDir        = ".git-enc/keys"
-	keyFile        = ".git-enc/master.key"
-	keyIgnore      = ".git-enc/*.key"
-	magicHeader    = "# git-enc v1"
+	secretsIgnore = ".git-enc/decrypted-secrets"
+	slotDir       = ".git-enc/keys"
+	keyFile       = ".git-enc/master.key"
+	keyIgnore     = ".git-enc/*.key"
+	magicHeader   = "# git-enc v1"
 )
 
 var validKeyRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+var validEnvRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_-]*$`)
+
+var envName string
+
+func getSecretsFile() string    { return ".git-enc/decrypted-secrets/" + envName }
+func getSecretsEncFile() string { return ".git-enc/encrypted-secrets/" + envName + ".enc" }
 
 // userHomeDirFn is a variable so tests can redirect the home directory.
 var userHomeDirFn = os.UserHomeDir
@@ -60,6 +64,17 @@ Quick start:
 func Execute() {
 	if err := rootCmd.Execute(); err != nil {
 		os.Exit(1)
+	}
+}
+
+func init() {
+	rootCmd.PersistentFlags().StringVarP(&envName, "env", "e", "secrets",
+		`Secret environment name (e.g. staging, test). Defaults to "secrets".`)
+	rootCmd.PersistentPreRunE = func(_ *cobra.Command, _ []string) error {
+		if !validEnvRe.MatchString(envName) {
+			return fmt.Errorf("invalid environment name %q — must match [A-Za-z0-9_][A-Za-z0-9_-]*", envName)
+		}
+		return nil
 	}
 }
 
@@ -187,7 +202,7 @@ func encryptAES256GCM(key, plaintext []byte) ([]byte, error) {
 func decryptAES256GCM(key, fileData []byte) ([]byte, error) {
 	lines := strings.SplitN(strings.TrimRight(string(fileData), "\n"), "\n", 2)
 	if len(lines) < 2 || lines[0] != magicHeader {
-		return nil, fmt.Errorf("%s does not look like a git-enc file (missing magic header)", secretsEncFile)
+		return nil, fmt.Errorf("%s does not look like a git-enc file (missing magic header)", getSecretsEncFile())
 	}
 	jsonBytes, err := base64.StdEncoding.DecodeString(strings.TrimSpace(lines[1]))
 	if err != nil {

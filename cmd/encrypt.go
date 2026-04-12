@@ -29,15 +29,15 @@ func runEncrypt(_ *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
-	secretsPath := filepath.Join(root, secretsFile)
-	encPath := filepath.Join(root, secretsEncFile)
+	secretsPath := filepath.Join(root, getSecretsFile())
+	encPath := filepath.Join(root, getSecretsEncFile())
 
 	plaintext, err := os.ReadFile(secretsPath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return fmt.Errorf("%s not found\n\nCreate it with:\n  git-enc set KEY value\n  git-enc edit", secretsFile)
+			return fmt.Errorf("%s not found\n\nCreate it with:\n  git-enc set KEY value\n  git-enc edit", getSecretsFile())
 		}
-		return fmt.Errorf("read %s: %w", secretsFile, err)
+		return fmt.Errorf("read %s: %w", getSecretsFile(), err)
 	}
 
 	key, err := getMasterKey()
@@ -51,9 +51,9 @@ func runEncrypt(_ *cobra.Command, _ []string) error {
 	}
 
 	if err := atomicWrite(encPath, encrypted, 0644); err != nil {
-		return fmt.Errorf("write %s: %w", secretsEncFile, err)
+		return fmt.Errorf("write %s: %w", getSecretsEncFile(), err)
 	}
 
-	fmt.Printf("%s %s → %s\n", cGreen("Encrypted"), secretsFile, secretsEncFile)
+	fmt.Printf("%s %s → %s\n", cGreen("Encrypted"), getSecretsFile(), getSecretsEncFile())
 	return nil
 }

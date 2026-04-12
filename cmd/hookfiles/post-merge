@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # git-enc post-merge hook
-# Re-decrypts encrypted-secrets/secrets.enc after a merge/pull if the encrypted file changed.
+# Re-decrypts encrypted-secrets/*.enc files after a merge/pull if they changed.
 set -euo pipefail
 
 # ── locate git-enc binary ────────────────────────────────────────────────────
@@ -24,17 +24,16 @@ DSECRETS=$(_find_git_enc 2>/dev/null) || {
 }
 
 REPO_ROOT=$(git rev-parse --show-toplevel)
-SECRETS_ENC_FILE="$REPO_ROOT/.git-enc/encrypted-secrets/secrets.enc"
 
-if [[ ! -f "$SECRETS_ENC_FILE" ]]; then
-  exit 0
-fi
-
-# Only re-decrypt if encrypted-secrets/secrets.enc actually changed in this merge
-if ! git diff ORIG_HEAD HEAD --name-only 2>/dev/null | grep -qx ".git-enc/encrypted-secrets/secrets.enc"; then
-  exit 0
-fi
-
-if ! "$DSECRETS" decrypt 2>/dev/null; then
-  echo "[git-enc] WARNING: encrypted-secrets/secrets.enc not decrypted — run 'git-enc decrypt' once your key is available." >&2
-fi
+# ── re-decrypt any .enc files that changed in this merge ────────────────────
+shopt -s nullglob
+for enc_file in "$REPO_ROOT/.git-enc/encrypted-secrets/"*.enc; do
+  env_name=$(basename "$enc_file" .enc)
+  rel_path=".git-enc/encrypted-secrets/${env_name}.enc"
+  if ! git diff ORIG_HEAD HEAD --name-only 2>/dev/null | grep -qx "$rel_path"; then
+    continue
+  fi
+  if ! "$DSECRETS" -e "$env_name" decrypt 2>/dev/null; then
+    echo "[git-enc] WARNING: $env_name not decrypted — run 'git-enc -e $env_name decrypt' once your key is available." >&2
+  fi
+done

@@ -28,16 +28,16 @@ func runEdit(_ *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
-	secretsPath := filepath.Join(root, secretsFile)
+	secretsPath := filepath.Join(root, getSecretsFile())
 
 	if _, err := os.Stat(secretsPath); os.IsNotExist(err) {
 		if err := os.MkdirAll(filepath.Dir(secretsPath), 0755); err != nil {
-			return fmt.Errorf("create %s: %w", secretsFile, err)
+			return fmt.Errorf("create %s: %w", getSecretsFile(), err)
 		}
 		if err := os.WriteFile(secretsPath, nil, 0600); err != nil {
-			return fmt.Errorf("create %s: %w", secretsFile, err)
+			return fmt.Errorf("create %s: %w", getSecretsFile(), err)
 		}
-		fmt.Printf("%s %s\n", cGreen("Created"), secretsFile)
+		fmt.Printf("%s %s\n", cGreen("Created"), getSecretsFile())
 	}
 
 	editor := os.Getenv("EDITOR")

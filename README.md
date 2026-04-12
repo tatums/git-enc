@@ -24,14 +24,18 @@ go install github.com/tatums/git-enc@latest
 ```
 .git-enc/
   decrypted-secrets/   ← gitignored, never committed
-    secrets            ← your plaintext secrets
+    secrets            ← your plaintext secrets (default environment)
+    staging            ← a second environment (optional)
   encrypted-secrets/   ← safe to commit
-    secrets.enc        ← AES-256-GCM encrypted
+    secrets.enc        ← AES-256-GCM encrypted (default environment)
+    staging.enc        ← encrypted staging secrets (optional)
   keys/                ← per-developer SSH key slots (optional, committed)
   master.key           ← gitignored, your local copy of the master key
 ```
 
-On every commit the `pre-commit` hook encrypts `.git-enc/decrypted-secrets/secrets` and stages `.git-enc/encrypted-secrets/secrets.enc`. On checkout and merge the hooks decrypt it back. You edit `.git-enc/decrypted-secrets/secrets` directly; git-enc keeps `.git-enc/encrypted-secrets/secrets.enc` in sync.
+On every commit the `pre-commit` hook encrypts all files under `.git-enc/decrypted-secrets/` and stages their `.enc` counterparts. On checkout and merge the hooks decrypt all `*.enc` files back. You edit `.git-enc/decrypted-secrets/<env>` directly; git-enc keeps `.git-enc/encrypted-secrets/<env>.enc` in sync.
+
+The default environment is named `secrets`. Use `-e <name>` to work with other environments (e.g. `git-enc -e staging set DB_HOST ...`).
 
 ---
 
@@ -87,6 +91,8 @@ If `unlock` fails, you don't have a slot yet — ask the repo owner to run `git-
 
 ## Commands
 
+All commands accept an optional `-e <name>` / `--env <name>` flag to target a specific environment (default: `secrets`).
+
 | Command | Description |
 |---|---|
 | `git-enc genkey` | Generate a new 256-bit master key |
@@ -96,12 +102,23 @@ If `unlock` fails, you don't have a slot yet — ask the repo owner to run `git-
 | `git-enc get KEY` | Print a secret value |
 | `git-enc list` | List all secret key names (values never shown) |
 | `git-enc edit` | Open secrets in `$EDITOR`, re-encrypts on close |
-| `git-enc encrypt` | Manually encrypt `.git-enc/decrypted-secrets/secrets` |
-| `git-enc decrypt` | Manually decrypt `.git-enc/encrypted-secrets/secrets.enc` |
+| `git-enc encrypt` | Manually encrypt the current environment |
+| `git-enc decrypt` | Manually decrypt the current environment |
 | `git-enc add-key` | Add an SSH key slot for a developer |
 | `git-enc unlock` | Unlock the repo using your SSH key slot |
 | `git-enc list-keys` | List developers with key slots |
 | `git-enc remove-key` | Remove a developer's key slot |
+
+### Multiple environments
+
+```bash
+# Work with a "staging" environment
+git-enc -e staging set DB_HOST staging.example.com
+git-enc -e staging encrypt
+
+# In CI
+git-enc -e staging decrypt
+```
 
 ---
 

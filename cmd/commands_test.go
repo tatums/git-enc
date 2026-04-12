@@ -162,7 +162,7 @@ func TestRunSetCreatesFile(t *testing.T) {
 		t.Fatalf("runSet: %v", err)
 	}
 
-	path := filepath.Join(dir, secretsFile)
+	path := filepath.Join(dir, getSecretsFile())
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read .secrets: %v", err)
@@ -179,7 +179,7 @@ func TestRunSetCreatesFile(t *testing.T) {
 
 func TestRunSetUpdatesExistingKey(t *testing.T) {
 	dir := setupTestRepo(t)
-	path := filepath.Join(dir, secretsFile)
+	path := filepath.Join(dir, getSecretsFile())
 	os.WriteFile(path, []byte("DB_HOST=old\nDB_PORT=5432\n"), 0600)
 
 	if err := runSet(nil, []string{"DB_HOST", "new"}); err != nil {
@@ -208,7 +208,7 @@ func TestRunSetValueWithEquals(t *testing.T) {
 		t.Fatalf("runSet: %v", err)
 	}
 
-	path := filepath.Join(dir, secretsFile)
+	path := filepath.Join(dir, getSecretsFile())
 	data, _ := os.ReadFile(path)
 	if !strings.Contains(string(data), "JWT_SECRET=header=payload=sig") {
 		t.Errorf("value with = signs not stored correctly: %q", string(data))
@@ -224,7 +224,7 @@ func TestRunSetAutoEncryptsWhenKeyAvailable(t *testing.T) {
 	}
 
 	// .secrets.enc should have been created automatically
-	encPath := filepath.Join(dir, secretsEncFile)
+	encPath := filepath.Join(dir, getSecretsEncFile())
 	data, err := os.ReadFile(encPath)
 	if err != nil {
 		t.Fatalf(".secrets.enc not created by set: %v", err)
@@ -243,7 +243,7 @@ func TestRunSetSucceedsWithoutMasterKey(t *testing.T) {
 		t.Fatalf("runSet without master key should not fail: %v", err)
 	}
 
-	data, err := os.ReadFile(filepath.Join(dir, secretsFile))
+	data, err := os.ReadFile(filepath.Join(dir, getSecretsFile()))
 	if err != nil {
 		t.Fatalf("read .secrets: %v", err)
 	}
@@ -267,7 +267,7 @@ func TestRunSetInvalidKeyName(t *testing.T) {
 
 func TestRunGetExistingKey(t *testing.T) {
 	dir := setupTestRepo(t)
-	os.WriteFile(filepath.Join(dir, secretsFile), []byte("API_KEY=sk-abc123\n"), 0600)
+	os.WriteFile(filepath.Join(dir, getSecretsFile()), []byte("API_KEY=sk-abc123\n"), 0600)
 
 	out := captureStdout(t, func() {
 		if err := runGet(nil, []string{"API_KEY"}); err != nil {
@@ -282,7 +282,7 @@ func TestRunGetExistingKey(t *testing.T) {
 
 func TestRunGetMissingKey(t *testing.T) {
 	dir := setupTestRepo(t)
-	os.WriteFile(filepath.Join(dir, secretsFile), []byte("OTHER=value\n"), 0600)
+	os.WriteFile(filepath.Join(dir, getSecretsFile()), []byte("OTHER=value\n"), 0600)
 
 	err := runGet(nil, []string{"NONEXISTENT"})
 	if err == nil {
@@ -295,7 +295,7 @@ func TestRunGetMissingKey(t *testing.T) {
 
 func TestRunGetEmptyValue(t *testing.T) {
 	dir := setupTestRepo(t)
-	os.WriteFile(filepath.Join(dir, secretsFile), []byte("EMPTY=\n"), 0600)
+	os.WriteFile(filepath.Join(dir, getSecretsFile()), []byte("EMPTY=\n"), 0600)
 
 	out := captureStdout(t, func() {
 		if err := runGet(nil, []string{"EMPTY"}); err != nil {
@@ -320,7 +320,7 @@ func TestRunGetInvalidKeyName(t *testing.T) {
 
 func TestRunListKeys(t *testing.T) {
 	dir := setupTestRepo(t)
-	os.WriteFile(filepath.Join(dir, secretsFile), []byte("# comment\nDB_HOST=localhost\nDB_PORT=5432\n"), 0600)
+	os.WriteFile(filepath.Join(dir, getSecretsFile()), []byte("# comment\nDB_HOST=localhost\nDB_PORT=5432\n"), 0600)
 
 	out := captureStdout(t, func() {
 		if err := runList(nil, nil); err != nil {
@@ -336,7 +336,7 @@ func TestRunListKeys(t *testing.T) {
 
 func TestRunListEmpty(t *testing.T) {
 	dir := setupTestRepo(t)
-	os.WriteFile(filepath.Join(dir, secretsFile), []byte(""), 0600)
+	os.WriteFile(filepath.Join(dir, getSecretsFile()), []byte(""), 0600)
 
 	out := captureStdout(t, func() {
 		if err := runList(nil, nil); err != nil {
@@ -351,7 +351,7 @@ func TestRunListEmpty(t *testing.T) {
 
 func TestRunListDoesNotPrintValues(t *testing.T) {
 	dir := setupTestRepo(t)
-	os.WriteFile(filepath.Join(dir, secretsFile), []byte("SECRET=s3cr3t-value\n"), 0600)
+	os.WriteFile(filepath.Join(dir, getSecretsFile()), []byte("SECRET=s3cr3t-value\n"), 0600)
 
 	out := captureStdout(t, func() {
 		runList(nil, nil)
@@ -367,13 +367,13 @@ func TestRunListDoesNotPrintValues(t *testing.T) {
 func TestEncryptProducesEncFile(t *testing.T) {
 	dir := setupTestRepo(t)
 	setMasterKey(t)
-	os.WriteFile(filepath.Join(dir, secretsFile), []byte("DB_PASS=secret\n"), 0600)
+	os.WriteFile(filepath.Join(dir, getSecretsFile()), []byte("DB_PASS=secret\n"), 0600)
 
 	if err := runEncrypt(nil, nil); err != nil {
 		t.Fatalf("runEncrypt: %v", err)
 	}
 
-	data, err := os.ReadFile(filepath.Join(dir, secretsEncFile))
+	data, err := os.ReadFile(filepath.Join(dir, getSecretsEncFile()))
 	if err != nil {
 		t.Fatalf("read .secrets.enc: %v", err)
 	}
@@ -396,18 +396,18 @@ func TestDecryptRestoresFile(t *testing.T) {
 	dir := setupTestRepo(t)
 	setMasterKey(t)
 	original := "DB_HOST=localhost\nDB_PORT=5432\n"
-	os.WriteFile(filepath.Join(dir, secretsFile), []byte(original), 0600)
+	os.WriteFile(filepath.Join(dir, getSecretsFile()), []byte(original), 0600)
 
 	if err := runEncrypt(nil, nil); err != nil {
 		t.Fatalf("runEncrypt: %v", err)
 	}
-	os.Remove(filepath.Join(dir, secretsFile))
+	os.Remove(filepath.Join(dir, getSecretsFile()))
 
 	if err := runDecrypt(nil, nil); err != nil {
 		t.Fatalf("runDecrypt: %v", err)
 	}
 
-	data, err := os.ReadFile(filepath.Join(dir, secretsFile))
+	data, err := os.ReadFile(filepath.Join(dir, getSecretsFile()))
 	if err != nil {
 		t.Fatalf("read .secrets after decrypt: %v", err)
 	}
@@ -415,7 +415,7 @@ func TestDecryptRestoresFile(t *testing.T) {
 		t.Errorf("decrypted content mismatch:\n  want %q\n   got %q", original, string(data))
 	}
 
-	info, _ := os.Stat(filepath.Join(dir, secretsFile))
+	info, _ := os.Stat(filepath.Join(dir, getSecretsFile()))
 	if info.Mode().Perm() != 0600 {
 		t.Errorf(".secrets permissions after decrypt = %o, want 0600", info.Mode().Perm())
 	}
@@ -434,7 +434,7 @@ func TestDecryptMissingEncFile(t *testing.T) {
 func TestDecryptWrongMasterKey(t *testing.T) {
 	dir := setupTestRepo(t)
 	setMasterKey(t)
-	os.WriteFile(filepath.Join(dir, secretsFile), []byte("SECRET=value\n"), 0600)
+	os.WriteFile(filepath.Join(dir, getSecretsFile()), []byte("SECRET=value\n"), 0600)
 
 	if err := runEncrypt(nil, nil); err != nil {
 		t.Fatalf("runEncrypt: %v", err)
@@ -478,15 +478,15 @@ func TestEncryptDecryptRoundTripMultipleSecrets(t *testing.T) {
 	}
 
 	// Capture original content
-	original, _ := os.ReadFile(filepath.Join(dir, secretsFile))
+	original, _ := os.ReadFile(filepath.Join(dir, getSecretsFile()))
 
-	os.Remove(filepath.Join(dir, secretsFile))
+	os.Remove(filepath.Join(dir, getSecretsFile()))
 
 	if err := runDecrypt(nil, nil); err != nil {
 		t.Fatalf("runDecrypt: %v", err)
 	}
 
-	restored, _ := os.ReadFile(filepath.Join(dir, secretsFile))
+	restored, _ := os.ReadFile(filepath.Join(dir, getSecretsFile()))
 	if string(original) != string(restored) {
 		t.Errorf("round-trip content mismatch:\n  want %q\n   got %q", original, restored)
 	}
@@ -515,7 +515,7 @@ func TestRunEditCreatesFileIfMissing(t *testing.T) {
 		t.Fatalf("runEdit: %v", err)
 	}
 
-	if _, err := os.Stat(filepath.Join(dir, secretsFile)); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, getSecretsFile())); err != nil {
 		t.Errorf(".secrets not created by edit: %v", err)
 	}
 }
@@ -524,13 +524,13 @@ func TestRunEditAutoEncryptsAfterClose(t *testing.T) {
 	dir := setupTestRepo(t)
 	setMasterKey(t)
 	t.Setenv("EDITOR", "true")
-	os.WriteFile(filepath.Join(dir, secretsFile), []byte("KEY=value\n"), 0600)
+	os.WriteFile(filepath.Join(dir, getSecretsFile()), []byte("KEY=value\n"), 0600)
 
 	if err := runEdit(nil, nil); err != nil {
 		t.Fatalf("runEdit: %v", err)
 	}
 
-	data, err := os.ReadFile(filepath.Join(dir, secretsEncFile))
+	data, err := os.ReadFile(filepath.Join(dir, getSecretsEncFile()))
 	if err != nil {
 		t.Fatalf(".secrets.enc not created after edit: %v", err)
 	}
@@ -543,7 +543,7 @@ func TestRunEditSucceedsWithoutMasterKey(t *testing.T) {
 	dir := setupTestRepo(t)
 	t.Setenv("GIT_ENC_MASTER_KEY", "")
 	t.Setenv("EDITOR", "true")
-	os.WriteFile(filepath.Join(dir, secretsFile), []byte("KEY=value\n"), 0600)
+	os.WriteFile(filepath.Join(dir, getSecretsFile()), []byte("KEY=value\n"), 0600)
 
 	// edit should still succeed — encrypt warning goes to stderr but is not fatal
 	if err := runEdit(nil, nil); err != nil {

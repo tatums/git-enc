@@ -29,15 +29,15 @@ func runDecrypt(_ *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
-	secretsPath := filepath.Join(root, secretsFile)
-	encPath := filepath.Join(root, secretsEncFile)
+	secretsPath := filepath.Join(root, getSecretsFile())
+	encPath := filepath.Join(root, getSecretsEncFile())
 
 	fileData, err := os.ReadFile(encPath)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return fmt.Errorf("%s not found — nothing to decrypt", secretsEncFile)
+			return fmt.Errorf("%s not found — nothing to decrypt", getSecretsEncFile())
 		}
-		return fmt.Errorf("read %s: %w", secretsEncFile, err)
+		return fmt.Errorf("read %s: %w", getSecretsEncFile(), err)
 	}
 
 	key, err := getMasterKey()
@@ -52,9 +52,9 @@ func runDecrypt(_ *cobra.Command, _ []string) error {
 
 	// Write with restrictive permissions — this file contains secrets
 	if err := atomicWrite(secretsPath, plaintext, 0600); err != nil {
-		return fmt.Errorf("write %s: %w", secretsFile, err)
+		return fmt.Errorf("write %s: %w", getSecretsFile(), err)
 	}
 
-	fmt.Printf("%s %s → %s\n", cGreen("Decrypted"), secretsEncFile, secretsFile)
+	fmt.Printf("%s %s → %s\n", cGreen("Decrypted"), getSecretsEncFile(), getSecretsFile())
 	return nil
 }
