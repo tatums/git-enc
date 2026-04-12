@@ -69,6 +69,8 @@ func runSet(_ *cobra.Command, args []string) error {
 		// Master key not set yet — that's okay, warn and move on
 		fmt.Fprintf(os.Stderr, "%s could not encrypt: %v\n", cYellow("Warning:"), err)
 		fmt.Fprintf(os.Stderr, "Run 'git-enc encrypt' once GIT_ENC_MASTER_KEY is set.\n")
+		return nil
 	}
+	fmt.Printf("%s %s\n", cDim("Remember to commit"), cDim(getSecretsEncFile()))
 	return nil
 }

@@ -81,10 +81,10 @@ main.go
     staging.enc        ← encrypted staging environment (optional)
   keys/                ← committed, optional
     alice.age          ← per-developer SSH key slots
-hooks/
-  pre-commit           ← written by git-enc init (symlinked from .git/hooks/)
-  post-checkout
-  post-merge
+  hooks/               ← written by git-enc init (symlinked from .git/hooks/)
+    pre-commit
+    post-checkout
+    post-merge
 ```
 
 The directory names are intentionally self-documenting: `decrypted-secrets` makes it obvious the contents are sensitive and unencrypted; `encrypted-secrets` makes it obvious the contents are safe to commit. Each file in `decrypted-secrets/` corresponds to a named environment; its encrypted counterpart is `encrypted-secrets/<name>.enc`. The default environment is `secrets`.
@@ -144,7 +144,7 @@ Slots use [`filippo.io/age`](https://pkg.go.dev/filippo.io/age) with SSH recipie
 
 ### Git hooks
 
-The three hook scripts (`pre-commit`, `post-checkout`, `post-merge`) are embedded in the binary from `cmd/hookfiles/` using Go's `embed` package. `git-enc init` writes them to `<repo>/hooks/` and creates `.git/hooks/` symlinks pointing to `../../hooks/<hook>`. This means the hooks work for any installed user, not just those who cloned the git-enc source repo.
+The three hook scripts (`pre-commit`, `post-checkout`, `post-merge`) are embedded in the binary from `cmd/hookfiles/` using Go's `embed` package. `git-enc init` writes them to `<repo>/.git-enc/hooks/` and creates `.git/hooks/` symlinks pointing to `../../.git-enc/hooks/<hook>`. This means the hooks work for any installed user, not just those who cloned the git-enc source repo.
 
 ---
 

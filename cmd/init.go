@@ -19,8 +19,8 @@ var initCmd = &cobra.Command{
 	Long: `Prepares the current git repository for git-enc:
 
   1. Adds .git-enc/secrets to .gitignore (creates the file if needed)
-  2. Makes hook scripts in hooks/ executable
-  3. Installs symlinks from .git/hooks/ → hooks/ for:
+  2. Writes hook scripts to .git-enc/hooks/
+  3. Installs symlinks from .git/hooks/ → .git-enc/hooks/ for:
        pre-commit, post-checkout, post-merge
 
 Run this once per repository after cloning.`,
@@ -99,12 +99,12 @@ func ensureGitignore(root, entry string) error {
 }
 
 func installHook(root, hookName string) error {
-	srcAbs := filepath.Join(root, "hooks", hookName)
+	srcAbs := filepath.Join(root, ".git-enc", "hooks", hookName)
 	dstAbs := filepath.Join(root, ".git", "hooks", hookName)
-	// relative symlink target from .git/hooks/<hook> → ../../hooks/<hook>
-	symlinkTarget := filepath.Join("..", "..", "hooks", hookName)
+	// relative symlink target from .git/hooks/<hook> → ../../.git-enc/hooks/<hook>
+	symlinkTarget := filepath.Join("..", "..", ".git-enc", "hooks", hookName)
 
-	// Write the embedded hook script to <root>/hooks/<hookName>
+	// Write the embedded hook script to <root>/.git-enc/hooks/<hookName>
 	content, err := hookFiles.ReadFile("hookfiles/" + hookName)
 	if err != nil {
 		return fmt.Errorf("embedded hook %s not found: %w", hookName, err)
@@ -113,7 +113,7 @@ func installHook(root, hookName string) error {
 		return fmt.Errorf("create hooks directory: %w", err)
 	}
 	if err := os.WriteFile(srcAbs, content, 0755); err != nil {
-		return fmt.Errorf("write hooks/%s: %w", hookName, err)
+		return fmt.Errorf("write .git-enc/hooks/%s: %w", hookName, err)
 	}
 
 	// Check if destination already exists
