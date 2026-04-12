@@ -16,7 +16,7 @@ var genKeyCmd = &cobra.Command{
 
 The key is printed to stdout so it can be captured:
   export GIT_ENC_MASTER_KEY=$(git-enc genkey)
-  git-enc save-key   # persist to ~/.config/git-enc/master.key
+  git-enc save-key   # persist to .git-enc/master.key
 
 Store this key securely — anyone with it can decrypt your secrets.
 For CI/CD, add it as a repository secret named GIT_ENC_MASTER_KEY.`,
@@ -37,6 +37,6 @@ func runGenKey(_ *cobra.Command, _ []string) error {
 	fmt.Println(base64.StdEncoding.EncodeToString(key))
 	fmt.Fprintln(os.Stderr, "Store this key securely. Example:")
 	fmt.Fprintln(os.Stderr, `  export GIT_ENC_MASTER_KEY="<above key>"`)
-	fmt.Fprintln(os.Stderr, `  git-enc save-key   # persist to ~/.config/git-enc/master.key`)
+	fmt.Fprintln(os.Stderr, `  git-enc save-key   # persist to .git-enc/master.key`)
 	return nil
 }
