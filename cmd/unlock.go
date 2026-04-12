@@ -13,6 +13,7 @@ import (
 	"filippo.io/age"
 	"filippo.io/age/agessh"
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/term"
 
 	"github.com/spf13/cobra"
 )
@@ -26,8 +27,7 @@ using your local SSH private keys (~/.ssh/id_ed25519, id_rsa, id_ecdsa).
 On success, writes the master key to .git-enc/master.key (gitignored) so all
 git-enc commands work without setting GIT_ENC_MASTER_KEY.
 
-Passphrase-protected keys are skipped. Load them with ssh-add first:
-  ssh-add ~/.ssh/id_ed25519`,
+If your key is passphrase-protected, you will be prompted to enter it.`,
 	Args: cobra.NoArgs,
 	RunE: runUnlock,
 }
@@ -47,7 +47,7 @@ func runUnlock(_ *cobra.Command, _ []string) error {
 
 	identities := loadSSHIdentities()
 	if len(identities) == 0 {
-		return fmt.Errorf("no usable SSH private keys found\n\nEnsure ~/.ssh/id_ed25519 or ~/.ssh/id_rsa exists (unencrypted),\nor load your key first: ssh-add ~/.ssh/id_ed25519")
+		return fmt.Errorf("no usable SSH private keys found\n\nEnsure ~/.ssh/id_ed25519 or ~/.ssh/id_rsa exists")
 	}
 
 	for _, slotPath := range slots {
@@ -76,7 +76,7 @@ func runUnlock(_ *cobra.Command, _ []string) error {
 		return nil
 	}
 
-	return fmt.Errorf("could not decrypt any key slot\n\nYour SSH key may not have a slot yet, or it may be passphrase-protected.\nLoad your key with: ssh-add ~/.ssh/id_ed25519\nOr ask a repo owner: git-enc add-key github:<your-username>")
+	return fmt.Errorf("could not decrypt any key slot\n\nYour SSH key may not have a slot yet.\nAsk a repo owner: git-enc add-key github:<your-username>")
 }
 
 func findSlotFiles() ([]string, error) {
@@ -106,16 +106,40 @@ func loadSSHIdentities() []age.Identity {
 			continue
 		}
 		id, err := agessh.ParseIdentity(data)
-		if err != nil {
-			var passphraseErr *ssh.PassphraseMissingError
-			if errors.As(err, &passphraseErr) {
-				fmt.Fprintf(os.Stderr, cDim("[git-enc] skipping %s (passphrase-protected; run: ssh-add %s)\n"), path, path)
-			}
+		if err == nil {
+			identities = append(identities, id)
 			continue
 		}
-		identities = append(identities, id)
+		var passphraseErr *ssh.PassphraseMissingError
+		if !errors.As(err, &passphraseErr) {
+			continue
+		}
+		// Key is passphrase-protected: load the public key and prompt at decrypt time.
+		pubData, pubErr := os.ReadFile(path + ".pub")
+		if pubErr != nil {
+			fmt.Fprintf(os.Stderr, cDim("[git-enc] skipping %s (passphrase-protected; no matching .pub file found)\n"), path)
+			continue
+		}
+		pubKey, _, _, _, pubErr := ssh.ParseAuthorizedKey(pubData)
+		if pubErr != nil {
+			continue
+		}
+		encID, encErr := agessh.NewEncryptedSSHIdentity(pubKey, data, func() ([]byte, error) {
+			return readPassphrase(path)
+		})
+		if encErr != nil {
+			continue
+		}
+		identities = append(identities, encID)
 	}
 	return identities
+}
+
+func readPassphrase(keyPath string) ([]byte, error) {
+	fmt.Fprintf(os.Stderr, "Enter passphrase for %s: ", keyPath)
+	passphrase, err := term.ReadPassword(int(os.Stdin.Fd()))
+	fmt.Fprintln(os.Stderr)
+	return passphrase, err
 }
 
 func tryDecryptSlot(data []byte, identities []age.Identity) ([]byte, error) {
